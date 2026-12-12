@@ -10,6 +10,14 @@ export async function registerHealthRoutes(
   app: FastifyInstance,
   deps: HealthRouteDeps,
 ): Promise<void> {
+  app.get('/', async () => {
+    return {
+      service: 'vaultbridge-server',
+      status: 'ok',
+      health: '/health',
+    };
+  });
+
   app.get('/health', async () => {
     return {
       status: 'ok',

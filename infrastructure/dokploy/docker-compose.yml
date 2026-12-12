@@ -31,6 +31,8 @@ services:
       DEFAULT_RETENTION_DAYS: ${DEFAULT_RETENTION_DAYS:-30}
     volumes:
       - vaultbridge_blobs:/data/blobs
+    labels:
+      - "traefik.docker.network=dokploy-network"
     networks:
       - vaultbridge-internal
       - dokploy-network

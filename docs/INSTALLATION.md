@@ -49,12 +49,13 @@ Como o servidor inicia em modo seguro `invite_only`, abra o terminal do containe
 
 **Opção A — Gerar código de convite único (para cadastrar diretamente pelo plugin):**
 ```sh
-node dist/cli/admin.js create-invite --expires-hours 24
+node /app/dist/cli/admin.js create-invite --expires-hours 24
 ```
 
 **Opção B — Criar conta administrativa diretamente pelo servidor:**
+> Use **aspas simples** (`'...'`) na senha caso ela contenha `$`, para evitar expansão de variáveis pelo shell `sh`.
 ```sh
-node dist/cli/admin.js create-user --email voce@seudominio.com --password "SuaSenhaForteAqui123!" --admin
+node /app/dist/cli/admin.js create-user --email voce@seudominio.com --password 'SuaSenhaForteAqui123!' --admin
 ```
 
 ---
