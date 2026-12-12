@@ -18,7 +18,7 @@
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
   },
   "dependencies": {
-    "@noble/hashes": "^1.8.0",
+    "@noble/hashes": "^2.5.0",
     "@vaultbridge/shared": "workspace:*"
   }
 }
