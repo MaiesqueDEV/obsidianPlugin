@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis do projeto **VaultBridge** serão documentadas neste arquivo.
 
+## [0.1.3] - 2026-12-12
+
+### Alterado
+- ID e nome oficial do plugin definidos como **`vaultsinc` / `VaultSINC`** para evitar colisão de identificador com plugin de terceiro já existente no diretório oficial da comunidade Obsidian (`obsidianmd/obsidian-releases`).
+
 ## [0.1.2] - 2026-12-12
 
 ### Adicionado

@@ -1,4 +1,4 @@
-# Guia de Desenvolvimento — VaultBridge
+# Guia de Desenvolvimento — VaultSINC
 
 ## Pré-requisitos
 

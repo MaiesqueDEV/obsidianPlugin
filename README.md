@@ -1,8 +1,8 @@
-# VaultBridge
+# VaultSINC
 
 **Sincronização própria, bidirecional e com criptografia ponta a ponta (E2EE) para Obsidian — Desktop e Mobile.**
 
-O **VaultBridge** é um ecossistema open source e self-hosted composto por um **Plugin Obsidian multiplataforma** (Windows, Linux, macOS, Android e iOS) e um **Servidor Node.js/PostgreSQL** pronto para **Dokploy**, **Docker Compose**, **Coolify**, **Portainer** ou qualquer VPS Linux, projetado desde o primeiro dia para que o servidor **nunca consiga ler suas notas, anexos ou nomes de arquivos**.
+O **VaultSINC** é um ecossistema open source e self-hosted composto por um **Plugin Obsidian multiplataforma** (Windows, Linux, macOS, Android e iOS) e um **Servidor Node.js/PostgreSQL** pronto para **Dokploy**, **Docker Compose**, **Coolify**, **Portainer** ou qualquer VPS Linux, projetado desde o primeiro dia para que o servidor **nunca consiga ler suas notas, anexos ou nomes de arquivos**.
 
 ---
 
@@ -82,7 +82,7 @@ Para implantar em produção no seu VPS com Dokploy e instalar o plugin no Windo
 
 ## Uso de Rede e Privacidade (Network Use Disclosure)
 
-- **Apenas servidor próprio (self-hosted):** o plugin VaultBridge **não se conecta a nenhum servidor externo, serviço pago ou endpoint de telemetria**. Todas as requisições HTTPS e conexões WebSocket (`WSS`) são feitas exclusivamente para a URL do servidor VaultBridge configurada manualmente pelo próprio usuário.
+- **Apenas servidor próprio (self-hosted):** o plugin VaultSINC **não se conecta a nenhum servidor externo, serviço pago ou endpoint de telemetria**. Todas as requisições HTTPS e conexões WebSocket (`WSS`) são feitas exclusivamente para a URL do servidor VaultSINC configurada manualmente pelo próprio usuário.
 - **Zero-Knowledge (E2EE):** todo conteúdo de notas, anexos binários e nomes/caminhos de arquivos é criptografado localmente antes do envio. A senha de criptografia do cofre e a chave de recuperação nunca saem do dispositivo do usuário.
 - **Armazenamento local seguro:** o arquivo `data.json` do plugin armazena apenas preferências não-sensíveis; tokens e chaves criptográficas não-exportáveis (`extractable: false`) permanecem isolados no `IndexedDB` local do dispositivo.
 

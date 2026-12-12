@@ -1,5 +1,5 @@
 export const ptBR = {
-  pluginName: 'VaultBridge',
+  pluginName: 'VaultSINC',
   status: {
     synced: 'Sincronizado',
     syncing: 'Sincronizando...',
@@ -14,14 +14,14 @@ export const ptBR = {
     unauthenticated: 'Não conectado',
   },
   settings: {
-    title: 'Configurações do VaultBridge',
+    title: 'Configurações do VaultSINC',
     sectionAccount: 'Servidor e Conta',
     sectionVault: 'Cofre e Dispositivo',
     sectionSync: 'Sincronização e Segurança',
     languageName: 'Idioma da interface',
     languageDesc: 'Escolha entre Português (Brasil) ou English.',
     serverUrlName: 'URL do servidor',
-    serverUrlDesc: 'Endereço HTTPS do seu servidor VaultBridge (ex: https://sync.seudominio.com).',
+    serverUrlDesc: 'Endereço HTTPS do seu servidor VaultSINC (ex: https://sync.seudominio.com).',
     connectionStatusName: 'Status da conexão e conta',
     deviceNameName: 'Nome deste dispositivo',
     deviceNameDesc: 'Identificação visível na lista de dispositivos conectados e em cópias de conflito.',
@@ -50,7 +50,7 @@ export const ptBR = {
     openTrash: 'Recuperar arquivos excluídos (Lixeira)',
   },
   notices: {
-    syncNotConfigured: 'Configure a URL do servidor e conecte sua conta nas configurações do VaultBridge.',
+    syncNotConfigured: 'Configure a URL do servidor e conecte sua conta nas configurações do VaultSINC.',
     vaultLocked: 'Desbloqueie o cofre com sua senha de criptografia para sincronizar.',
     syncCompleted: 'Sincronização concluída com sucesso.',
     deviceRevoked: 'Este dispositivo foi revogado remotamente. As chaves locais foram limpas por segurança.',
@@ -60,7 +60,7 @@ export const ptBR = {
 export type TranslationDictionary = typeof ptBR;
 
 export const en: TranslationDictionary = {
-  pluginName: 'VaultBridge',
+  pluginName: 'VaultSINC',
   status: {
     synced: 'Synced',
     syncing: 'Syncing...',
@@ -75,14 +75,14 @@ export const en: TranslationDictionary = {
     unauthenticated: 'Not connected',
   },
   settings: {
-    title: 'VaultBridge Settings',
+    title: 'VaultSINC Settings',
     sectionAccount: 'Server and Account',
     sectionVault: 'Vault and Device',
     sectionSync: 'Sync and Security',
     languageName: 'Interface language',
     languageDesc: 'Choose between Português (Brasil) or English.',
     serverUrlName: 'Server URL',
-    serverUrlDesc: 'HTTPS address of your self-hosted VaultBridge server (e.g. https://sync.yourdomain.com).',
+    serverUrlDesc: 'HTTPS address of your self-hosted VaultSINC server (e.g. https://sync.yourdomain.com).',
     connectionStatusName: 'Connection and account status',
     deviceNameName: 'Device name',
     deviceNameDesc: 'Identifier shown in connected devices and conflict copy filenames.',
@@ -111,7 +111,7 @@ export const en: TranslationDictionary = {
     openTrash: 'Recover deleted files (Trash)',
   },
   notices: {
-    syncNotConfigured: 'Configure the server URL and sign in under VaultBridge settings.',
+    syncNotConfigured: 'Configure the server URL and sign in under VaultSINC settings.',
     vaultLocked: 'Unlock the vault with your encryption passphrase to sync.',
     syncCompleted: 'Synchronization completed successfully.',
     deviceRevoked: 'This device was revoked remotely. Local keys were cleared for security.',

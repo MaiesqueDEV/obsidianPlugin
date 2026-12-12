@@ -1,8 +1,8 @@
-# Política de Segurança — VaultBridge
+# Política de Segurança — VaultSINC
 
 ## Compromisso de Segurança
 
-O VaultBridge é projetado desde o início com foco em **criptografia ponta a ponta (E2EE)**, isolamento estrito entre usuários e operação segura em ambientes self-hosted.
+O VaultSINC é projetado desde o início com foco em **criptografia ponta a ponta (E2EE)**, isolamento estrito entre usuários e operação segura em ambientes self-hosted.
 
 ## Versões Suportadas
 
@@ -27,7 +27,7 @@ Em vez disso:
 - Avaliação inicial e classificação de severidade: até **7 dias**.
 - Correção e divulgação coordenada: conforme severidade crítica/alta/média.
 
-## Boas Práticas ao Hospedar o VaultBridge
+## Boas Práticas ao Hospedar o VaultSINC
 
 - Execute sempre o servidor atrás de **HTTPS / WSS** (ex: Traefik via Dokploy com TLS automático).
 - Nunca exponha a porta do PostgreSQL diretamente na internet.

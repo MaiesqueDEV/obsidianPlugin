@@ -1,7 +1,7 @@
 {
-  "id": "vaultbridge",
-  "name": "VaultBridge",
-  "version": "0.1.2",
+  "id": "vaultsinc",
+  "name": "VaultSINC",
+  "version": "0.1.3",
   "minAppVersion": "1.6.0",
   "description": "Self-hosted, end-to-end encrypted bidirectional vault synchronization across desktop and mobile.",
   "author": "MaiesqueDEV",

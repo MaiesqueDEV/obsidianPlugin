@@ -70,7 +70,7 @@ export default class VaultBridgePlugin extends Plugin {
     this.registerView(VAULTBRIDGE_PANEL_VIEW_TYPE, (leaf) => new SyncPanelView(leaf, this));
     this.addSettingTab(new VaultBridgeSettingTab(this.app, this));
 
-    this.addRibbonIcon('refresh-cw', 'VaultBridge — Painel de Sincronização', () => {
+    this.addRibbonIcon('refresh-cw', 'VaultSINC — Painel de Sincronização', () => {
       void this.activateSyncPanelView();
     });
 

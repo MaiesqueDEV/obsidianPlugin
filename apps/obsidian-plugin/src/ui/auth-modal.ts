@@ -22,13 +22,13 @@ export class AuthModal extends Modal {
     contentEl.empty();
 
     contentEl.createEl('h2', {
-      text: this.mode === 'login' ? 'Conectar conta VaultBridge' : 'Criar conta VaultBridge',
+      text: this.mode === 'login' ? 'Conectar conta VaultSINC' : 'Criar conta VaultSINC',
     });
 
     if (!this.plugin.settings.serverUrl) {
       contentEl.createDiv({
         cls: 'vaultbridge-error-box',
-        text: 'Configure primeiro a URL do servidor nas configurações do VaultBridge.',
+        text: 'Configure primeiro a URL do servidor nas configurações do VaultSINC.',
       });
       return;
     }
