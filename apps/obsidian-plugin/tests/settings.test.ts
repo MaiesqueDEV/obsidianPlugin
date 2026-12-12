@@ -26,6 +26,6 @@ describe('VaultBridge Obsidian Plugin — Settings & i18n', () => {
   it('fornece traduções em português brasileiro (pt-BR)', () => {
     const t = getTranslations('pt-BR');
     expect(t.status.synced).toBe('Sincronizado');
-    expect(t.settings.title).toContain('VaultBridge');
+    expect(t.settings.title).toContain('ObsidianSINC');
   });
 });

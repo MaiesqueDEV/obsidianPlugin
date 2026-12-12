@@ -1,22 +1,22 @@
-# Guia de Instalação e Implantação — VaultBridge
+# Guia de Instalação e Implantação — ObsidianSINC
 
 Este guia cobre:
 1. Implantação do servidor no **Dokploy** (com Traefik + HTTPS automático e 100% isolado de containers existentes como CouchDB/LiveSync).
-2. Provisionamento da primeira conta ou código de convite.
-3. Instalação e configuração do plugin no **Obsidian Desktop (Windows/Linux/macOS)** e **Mobile (Android/iOS)**.
-4. Backups, atualização e roteiro de teste real multi-dispositivo.
+2. Implantação alternativa em **qualquer VPS com Docker Compose puro, Portainer, Coolify ou bare-metal**.
+3. Provisionamento da primeira conta ou código de convite.
+4. Instalação e configuração do plugin no **Obsidian Desktop (Windows/Linux/macOS)** e **Mobile (Android/iOS)**.
+5. Backups, atualização e roteiro de teste real multi-dispositivo.
 
 ---
 
 ## 1. Implantação do Servidor no Dokploy
 
-> **Isolamento garantido:** O compose em `infrastructure/dokploy/docker-compose.yml` usa rede interna exclusiva (`vaultbridge-internal`) e volumes dedicados (`vaultbridge_pgdata` e `vaultbridge_blobs`). Nenhuma porta do PostgreSQL é exposta na internet e nenhuma instalação existente (ex: CouchDB) é alterada.
+> **Isolamento garantido:** O compose na raiz (`docker-compose.yml`) usa rede interna exclusiva (`vaultbridge-internal`) e volumes dedicados (`vaultbridge_pgdata` e `vaultbridge_blobs`). Nenhuma porta do PostgreSQL é exposta na internet e nenhuma instalação existente (ex: CouchDB) é alterada.
 
 ### Passo a passo no painel do Dokploy
 
 1. No painel do Dokploy, clique em **Create Service → Compose**.
-2. Conecte seu repositório Git do VaultBridge (branch `main`) e informe o caminho do arquivo Compose:
-   `infrastructure/dokploy/docker-compose.yml`
+2. Conecte seu repositório Git (`MaiesqueDEV/obsidianPlugin`, branch `main`). O caminho padrão `./docker-compose.yml` já funciona automaticamente.
 3. Em **Environment Variables**, configure as variáveis (baseadas em `infrastructure/dokploy/.env.dokploy.example`):
    ```env
    POSTGRES_USER=vaultbridge
@@ -43,6 +43,35 @@ Este guia cobre:
 
 ---
 
+## 1B. Implantação Alternativa (Sem Dokploy — Docker Compose, Portainer, Coolify ou Bare-Metal)
+
+O servidor **não depende do Dokploy** e funciona em qualquer ambiente com Docker ou Node.js + PostgreSQL:
+
+### Docker Compose genérico (VPS Linux / Portainer / Coolify)
+1. Clone o repositório e crie um arquivo `.env` na raiz com base em `.env.example` (definindo `POSTGRES_PASSWORD` e `JWT_SECRET` fortes).
+2. Suba com o compose genérico (não usa `dokploy-network` e expõe apenas `127.0.0.1:3000`):
+   ```bash
+   docker compose -f infrastructure/docker/docker-compose.prod.yml --env-file .env up -d --build
+   ```
+3. Configure seu proxy reverso com HTTPS/WSS (**Caddy**, **Nginx Proxy Manager**, **Traefik** ou **Cloudflare Tunnel**) encaminhando `https://sync.seudominio.com` → `http://127.0.0.1:3000`.
+   - Exemplo minimalista com **Caddy**:
+     ```caddyfile
+     sync.seudominio.com {
+       reverse_proxy 127.0.0.1:3000
+     }
+     ```
+
+### Sem Docker (Bare-Metal)
+Instale **Node.js 22/24 LTS** e **PostgreSQL 16**, configure `.env` e execute:
+```bash
+corepack pnpm install
+corepack pnpm -r build
+corepack pnpm --filter @vaultbridge/server db:migrate
+corepack pnpm --filter @vaultbridge/server start
+```
+
+---
+
 ## 2. Criar sua Primeira Conta ou Convite (Modo `invite_only`)
 
 Como o servidor inicia em modo seguro `invite_only`, abra o terminal do container `vaultbridge-server` no painel do Dokploy (ou via `docker exec`) e execute uma das opções:
@@ -64,9 +93,9 @@ node /app/dist/cli/admin.js create-user --email voce@seudominio.com --password '
 
 ### Opção 1 — Baixar pronto nas GitHub Releases (Mais fácil)
 1. Acesse a aba **Releases** do repositório no GitHub (`https://github.com/MaiesqueDEV/obsidianPlugin/releases`).
-2. Baixe `vaultbridge-plugin.zip` (ou os 3 arquivos individuais: `main.js`, `manifest.json` e `styles.css`).
+2. Baixe `obsidiansinc-plugin.zip` (ou os 3 arquivos individuais: `main.js`, `manifest.json` e `styles.css`).
 3. Extraia/copie a pasta `vaultbridge` para dentro de `<SeuCofre>/.obsidian/plugins/vaultbridge/`.
-4. No Obsidian, vá em **Configurações → Plugins da comunidade** → recarregue e ative **VaultBridge**.
+4. No Obsidian, vá em **Configurações → Plugins da comunidade** → recarregue e ative **ObsidianSINC**.
 
 ### Opção 2 — Instalar automaticamente via BRAT (Desktop e Mobile)
 1. Instale o plugin **BRAT** pela loja de plugins da comunidade do Obsidian.

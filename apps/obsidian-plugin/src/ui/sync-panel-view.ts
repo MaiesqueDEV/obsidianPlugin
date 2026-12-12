@@ -22,7 +22,7 @@ export class SyncPanelView extends ItemView {
   }
 
   override getDisplayText(): string {
-    return 'VaultBridge — Sincronização';
+    return 'ObsidianSINC — Sincronização';
   }
 
   override getIcon(): string {

@@ -2,6 +2,17 @@
 
 Todas as mudanças notáveis do projeto **VaultBridge** serão documentadas neste arquivo.
 
+## [0.1.1] - 2026-12-12
+
+### Alterado
+- Plugin renomeado na interface e releases para **ObsidianSINC** (mantendo o `id` interno `vaultbridge` e as constantes criptográficas `VB01` para 100% de retrocompatibilidade sem perda de sessões ou dados já sincronizados).
+
+### Adicionado
+- `docker-compose.yml` na raiz pronto para deploy direto no Dokploy com label `traefik.docker.network=dokploy-network`.
+- `infrastructure/docker/docker-compose.prod.yml` genérico para implantação em qualquer VPS com Docker Compose, Portainer, Coolify, Caddy, Nginx ou Cloudflare Tunnel.
+- Workflow automatizado de **GitHub Releases** (`.github/workflows/release.yml`) compatível com instalação/atualização via **BRAT**.
+- Rota raiz `GET /` no servidor retornando status de saúde JSON.
+
 ## [0.1.0] - 2026-12-12
 
 ### Adicionado

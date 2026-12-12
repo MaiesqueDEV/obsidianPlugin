@@ -40,7 +40,7 @@ jobs:
           cp apps/obsidian-plugin/manifest.json release-assets/manifest.json
           cp apps/obsidian-plugin/styles.css release-assets/styles.css
           cp apps/obsidian-plugin/main.js apps/obsidian-plugin/manifest.json apps/obsidian-plugin/styles.css release-assets/vaultbridge/
-          (cd release-assets && zip -r vaultbridge-plugin.zip vaultbridge)
+          (cd release-assets && zip -r obsidiansinc-plugin.zip vaultbridge)
 
       - name: Create or update GitHub Release
         env:
@@ -52,14 +52,14 @@ jobs:
               release-assets/main.js \
               release-assets/manifest.json \
               release-assets/styles.css \
-              release-assets/vaultbridge-plugin.zip \
+              release-assets/obsidiansinc-plugin.zip \
               --clobber
           else
             gh release create "$TAG_NAME" \
               release-assets/main.js \
               release-assets/manifest.json \
               release-assets/styles.css \
-              release-assets/vaultbridge-plugin.zip \
-              --title "VaultBridge $TAG_NAME" \
-              --notes "Release oficial do plugin **VaultBridge $TAG_NAME** para Obsidian (Desktop e Mobile). Baixe \`vaultbridge-plugin.zip\` ou os arquivos individuais (\`main.js\`, \`manifest.json\`, \`styles.css\`), ou instale automaticamente via **BRAT**."
+              release-assets/obsidiansinc-plugin.zip \
+              --title "ObsidianSINC $TAG_NAME" \
+              --notes "Release oficial do plugin **ObsidianSINC $TAG_NAME** para Obsidian (Desktop e Mobile). Baixe \`obsidiansinc-plugin.zip\` ou os arquivos individuais (\`main.js\`, \`manifest.json\`, \`styles.css\`), ou instale/atualize automaticamente via **BRAT**."
           fi

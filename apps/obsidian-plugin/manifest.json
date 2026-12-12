@@ -1,7 +1,7 @@
 {
   "id": "vaultbridge",
-  "name": "VaultBridge",
-  "version": "0.1.0",
+  "name": "ObsidianSINC",
+  "version": "0.1.1",
   "minAppVersion": "1.6.0",
   "description": "Sincronização própria, bidirecional e criptografada ponta a ponta (E2EE) para cofres Obsidian.",
   "author": "MaiesqueDEV",

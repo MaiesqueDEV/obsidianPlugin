@@ -1,5 +1,5 @@
 export const ptBR = {
-  pluginName: 'VaultBridge',
+  pluginName: 'ObsidianSINC',
   status: {
     synced: 'Sincronizado',
     syncing: 'Sincronizando...',
@@ -14,12 +14,12 @@ export const ptBR = {
     unauthenticated: 'Não conectado',
   },
   settings: {
-    title: 'Configurações do VaultBridge',
+    title: 'Configurações do ObsidianSINC',
     sectionAccount: 'Servidor e Conta',
     sectionVault: 'Cofre e Dispositivo',
     sectionSync: 'Sincronização e Segurança',
     serverUrlName: 'URL do servidor',
-    serverUrlDesc: 'Endereço HTTPS do seu servidor VaultBridge (ex: https://sync.seudominio.com).',
+    serverUrlDesc: 'Endereço HTTPS do seu servidor ObsidianSINC (ex: https://sync.seudominio.com).',
     connectionStatusName: 'Status da conexão e conta',
     deviceNameName: 'Nome deste dispositivo',
     deviceNameDesc: 'Identificação visível na lista de dispositivos conectados e em cópias de conflito.',
@@ -48,7 +48,7 @@ export const ptBR = {
     openTrash: 'Recuperar arquivos excluídos (Lixeira)',
   },
   notices: {
-    syncNotConfigured: 'Configure a URL do servidor e conecte sua conta nas configurações do VaultBridge.',
+    syncNotConfigured: 'Configure a URL do servidor e conecte sua conta nas configurações do ObsidianSINC.',
     vaultLocked: 'Desbloqueie o cofre com sua senha de criptografia para sincronizar.',
     syncCompleted: 'Sincronização concluída com sucesso.',
     deviceRevoked: 'Este dispositivo foi revogado remotamente. As chaves locais foram limpas por segurança.',
