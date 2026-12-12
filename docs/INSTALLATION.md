@@ -62,14 +62,25 @@ node /app/dist/cli/admin.js create-user --email voce@seudominio.com --password '
 
 ## 3. Instalação do Plugin no Obsidian (Desktop e Android/iOS)
 
-### Gerando o bundle do plugin
+### Opção 1 — Baixar pronto nas GitHub Releases (Mais fácil)
+1. Acesse a aba **Releases** do repositório no GitHub (`https://github.com/MaiesqueDEV/obsidianPlugin/releases`).
+2. Baixe `vaultbridge-plugin.zip` (ou os 3 arquivos individuais: `main.js`, `manifest.json` e `styles.css`).
+3. Extraia/copie a pasta `vaultbridge` para dentro de `<SeuCofre>/.obsidian/plugins/vaultbridge/`.
+4. No Obsidian, vá em **Configurações → Plugins da comunidade** → recarregue e ative **VaultBridge**.
+
+### Opção 2 — Instalar automaticamente via BRAT (Desktop e Mobile)
+1. Instale o plugin **BRAT** pela loja de plugins da comunidade do Obsidian.
+2. Em **BRAT → Add Beta plugin**, informe: `MaiesqueDEV/obsidianPlugin`.
+3. O BRAT baixará automaticamente `main.js`, `manifest.json` e `styles.css` da última Release e manterá o plugin atualizado.
+
+### Opção 3 — Compilar localmente a partir do código-fonte
 Na raiz do repositório:
 ```bash
 corepack pnpm install
 corepack pnpm -r build
 ```
 
-Os arquivos necessários para o Obsidian estarão em `apps/obsidian-plugin/`:
+Os arquivos necessários estarão em `apps/obsidian-plugin/`:
 - `main.js`
 - `manifest.json`
 - `styles.css`
