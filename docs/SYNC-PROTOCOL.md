@@ -1,4 +1,4 @@
-# Protocolo de Sincronização — ObsidianSINC
+# Protocolo de Sincronização — VaultBridge
 
 ## Princípios de Design
 

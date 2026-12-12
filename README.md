@@ -1,8 +1,8 @@
-# ObsidianSINC
+# VaultBridge
 
 **Sincronização própria, bidirecional e com criptografia ponta a ponta (E2EE) para Obsidian — Desktop e Mobile.**
 
-O **ObsidianSINC** é um ecossistema open source e self-hosted composto por um **Plugin Obsidian multiplataforma** (Windows, Linux, macOS, Android e iOS) e um **Servidor Node.js/PostgreSQL** pronto para **Dokploy**, **Docker Compose**, **Coolify**, **Portainer** ou qualquer VPS Linux, projetado desde o primeiro dia para que o servidor **nunca consiga ler suas notas, anexos ou nomes de arquivos**.
+O **VaultBridge** é um ecossistema open source e self-hosted composto por um **Plugin Obsidian multiplataforma** (Windows, Linux, macOS, Android e iOS) e um **Servidor Node.js/PostgreSQL** pronto para **Dokploy**, **Docker Compose**, **Coolify**, **Portainer** ou qualquer VPS Linux, projetado desde o primeiro dia para que o servidor **nunca consiga ler suas notas, anexos ou nomes de arquivos**.
 
 ---
 
@@ -28,7 +28,7 @@ O **ObsidianSINC** é um ecossistema open source e self-hosted composto por um *
   - Revogação instantânea de dispositivos perdidos (invalida JWT, refresh tokens e encerra WebSocket imediatamente sem reconfigurar os demais aparelhos).
   - Tokens de acesso de curta duração + rotação de refresh tokens com **detecção de reutilização**.
   - Modos de cadastro `invite_only` (padrão), `open` ou `disabled` + CLI administrativo.
-- **Interface 100% em Português Brasileiro (`pt-BR`)** preparada para internacionalização futura.
+- **Interface em Português Brasileiro (`pt-BR`) e Inglês (`en`)**, preparada para novos idiomas.
 - **Pronto para Dokploy:** deploy isolado atrás do Traefik + HTTPS, sem expor porta do PostgreSQL e sem interferir em containers existentes (ex: CouchDB/LiveSync).
 
 ---
@@ -77,6 +77,14 @@ corepack pnpm -r test
 ```
 
 Para implantar em produção no seu VPS com Dokploy e instalar o plugin no Windows/Android, siga o passo a passo completo em [docs/INSTALLATION.md](./docs/INSTALLATION.md).
+
+---
+
+## Uso de Rede e Privacidade (Network Use Disclosure)
+
+- **Apenas servidor próprio (self-hosted):** o plugin VaultBridge **não se conecta a nenhum servidor externo, serviço pago ou endpoint de telemetria**. Todas as requisições HTTPS e conexões WebSocket (`WSS`) são feitas exclusivamente para a URL do servidor VaultBridge configurada manualmente pelo próprio usuário.
+- **Zero-Knowledge (E2EE):** todo conteúdo de notas, anexos binários e nomes/caminhos de arquivos é criptografado localmente antes do envio. A senha de criptografia do cofre e a chave de recuperação nunca saem do dispositivo do usuário.
+- **Armazenamento local seguro:** o arquivo `data.json` do plugin armazena apenas preferências não-sensíveis; tokens e chaves criptográficas não-exportáveis (`extractable: false`) permanecem isolados no `IndexedDB` local do dispositivo.
 
 ---
 

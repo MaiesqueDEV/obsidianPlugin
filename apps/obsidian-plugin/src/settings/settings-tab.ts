@@ -1,6 +1,6 @@
 import { App, Notice, PluginSettingTab, Setting } from 'obsidian';
 import type { ConflictStrategy } from '@vaultbridge/sync-protocol';
-import { getTranslations } from '../i18n/pt-BR.js';
+import { getTranslations, type SupportedLocale } from '../i18n/pt-BR.js';
 import type VaultBridgePlugin from '../main.js';
 import { AuthModal } from '../ui/auth-modal.js';
 import { ConflictsModal } from '../ui/conflicts-modal.js';
@@ -22,10 +22,24 @@ export class VaultBridgeSettingTab extends PluginSettingTab {
     const session = this.plugin.authService.getSessionState();
 
     containerEl.empty();
-    containerEl.createEl('h2', { text: t.settings.title });
 
     // --- Seção 1: Servidor e Conta ---
     new Setting(containerEl).setName(t.settings.sectionAccount).setHeading();
+
+    new Setting(containerEl)
+      .setName(t.settings.languageName)
+      .setDesc(t.settings.languageDesc)
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption('pt-BR', 'Português (Brasil)')
+          .addOption('en', 'English')
+          .setValue(this.plugin.settings.locale)
+          .onChange(async (value) => {
+            this.plugin.settings.locale = value as SupportedLocale;
+            await this.plugin.saveSettings();
+            this.display();
+          }),
+      );
 
     new Setting(containerEl)
       .setName(t.settings.serverUrlName)

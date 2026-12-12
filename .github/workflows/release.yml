@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Versão da release (ex: 0.1.0 — deve coincidir com manifest.json)'
+        description: 'Versão da release (ex: 0.1.2 — deve coincidir com manifest.json)'
         required: true
-        default: '0.1.0'
+        default: '0.1.2'
 
 permissions:
   contents: write
@@ -19,6 +19,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Verify root and plugin manifests match
+        run: |
+          diff -u manifest.json apps/obsidian-plugin/manifest.json
+          diff -u versions.json apps/obsidian-plugin/versions.json
 
       - uses: actions/setup-node@v4
         with:
@@ -40,7 +45,7 @@ jobs:
           cp apps/obsidian-plugin/manifest.json release-assets/manifest.json
           cp apps/obsidian-plugin/styles.css release-assets/styles.css
           cp apps/obsidian-plugin/main.js apps/obsidian-plugin/manifest.json apps/obsidian-plugin/styles.css release-assets/vaultbridge/
-          (cd release-assets && zip -r obsidiansinc-plugin.zip vaultbridge)
+          (cd release-assets && zip -r vaultbridge-plugin.zip vaultbridge)
 
       - name: Create or update GitHub Release
         env:
@@ -52,14 +57,14 @@ jobs:
               release-assets/main.js \
               release-assets/manifest.json \
               release-assets/styles.css \
-              release-assets/obsidiansinc-plugin.zip \
+              release-assets/vaultbridge-plugin.zip \
               --clobber
           else
             gh release create "$TAG_NAME" \
               release-assets/main.js \
               release-assets/manifest.json \
               release-assets/styles.css \
-              release-assets/obsidiansinc-plugin.zip \
-              --title "ObsidianSINC $TAG_NAME" \
-              --notes "Release oficial do plugin **ObsidianSINC $TAG_NAME** para Obsidian (Desktop e Mobile). Baixe \`obsidiansinc-plugin.zip\` ou os arquivos individuais (\`main.js\`, \`manifest.json\`, \`styles.css\`), ou instale/atualize automaticamente via **BRAT**."
+              release-assets/vaultbridge-plugin.zip \
+              --title "VaultBridge $TAG_NAME" \
+              --notes "Release oficial do plugin **VaultBridge $TAG_NAME** para Obsidian (Desktop e Mobile). Baixe \`vaultbridge-plugin.zip\` ou os arquivos individuais (\`main.js\`, \`manifest.json\`, \`styles.css\`), ou instale/atualize pela loja comunitária ou **BRAT**."
           fi

@@ -1,4 +1,4 @@
-# Segurança e Modelo Criptográfico — ObsidianSINC
+# Segurança e Modelo Criptográfico — VaultBridge
 
 ## 1. Criptografia Ponta a Ponta (E2EE Zero-Knowledge)
 

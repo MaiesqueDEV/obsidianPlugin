@@ -1,4 +1,4 @@
-# Guia de Desenvolvimento — ObsidianSINC
+# Guia de Desenvolvimento — VaultBridge
 
 ## Pré-requisitos
 

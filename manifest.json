@@ -1,0 +1,10 @@
+{
+  "id": "vaultbridge",
+  "name": "VaultBridge",
+  "version": "0.1.2",
+  "minAppVersion": "1.6.0",
+  "description": "Self-hosted, end-to-end encrypted bidirectional vault synchronization across desktop and mobile.",
+  "author": "MaiesqueDEV",
+  "authorUrl": "https://github.com/MaiesqueDEV/obsidianPlugin",
+  "isDesktopOnly": false
+}

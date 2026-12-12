@@ -2,6 +2,15 @@
 
 Todas as mudanças notáveis do projeto **VaultBridge** serão documentadas neste arquivo.
 
+## [0.1.2] - 2026-12-12
+
+### Adicionado
+- Preparação completa para publicação na loja oficial de Plugins da Comunidade do Obsidian (`obsidianmd/obsidian-releases`): `manifest.json` e `versions.json` sincronizados na raiz do repositório, verificação automática de paridade no workflow de release, seção de divulgação de uso de rede no `README.md` e suporte bilíngue (`pt-BR` e `en`) na interface do plugin.
+
+### Alterado
+- Nome oficial consolidado como **VaultBridge** em conformidade com as diretrizes de nomenclatura do diretório oficial de plugins do Obsidian.
+- Removido cabeçalho `h2` redundante no topo de `VaultBridgeSettingTab` conforme recomendações de UI da revisão oficial.
+
 ## [0.1.1] - 2026-12-12
 
 ### Alterado
