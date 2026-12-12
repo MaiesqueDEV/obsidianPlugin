@@ -1,0 +1,13 @@
+# Changelog
+
+Todas as mudanças notáveis do projeto **VaultBridge** serão documentadas neste arquivo.
+
+## [0.1.0] - 2026-12-12
+
+### Adicionado
+- **Arquitetura e Monorepo:** estrutura `pnpm` com `@vaultbridge/shared`, `@vaultbridge/crypto`, `@vaultbridge/sync-protocol`, `apps/server` e `apps/obsidian-plugin`.
+- **Criptografia Ponta a Ponta (E2EE):** Argon2id (`@noble/hashes`), VMK + Recovery Key (`VB-...`), derivação HKDF por domínio e por chunk, AES-256-GCM no envelope `VB01` com AAD anti-tampering, `pathHmac` para proteção de nomes de arquivos e `CryptoKey`s não-exportáveis em IndexedDB.
+- **Autenticação e Dispositivos:** Argon2id no servidor, Access Token JWT de curta duração, Refresh Token com rotação + Token Reuse Detection, revogação instantânea de dispositivos, modos de cadastro (`open`, `invite_only`, `disabled`), lockout contra força bruta e CLI admin (`create-user` / `create-invite`).
+- **Motor de Sincronização Bidirecional:** manifesto paginado, delta sync por cursor monotônico (`seq`), upload/download em chunks de 2 MiB com integridade SHA-256 e retomada, commit atômico CAS + idempotência, WebSocket com autenticação pós-handshake, fila offline persistente, detecção e resolução segura de conflitos (sem sobrescrita silenciosa), tombstones com retenção configurável, lixeira remota com restauração e Garbage Collector de storage.
+- **Interface em Português Brasileiro (`pt-BR`):** configurações completas, painel lateral de sincronização com métricas em tempo real, modais de autenticação, cofres (com exibição de Recovery Key), dispositivos (com revogação), sincronização inicial, conflitos e lixeira.
+- **Infraestrutura e Produção:** Dockerfile multi-stage não-root com auto-migração, Docker Compose isolado para Dokploy/Traefik, scripts de backup/restauração, GitHub Actions (CI + Security Audit), Dependabot e documentação completa.

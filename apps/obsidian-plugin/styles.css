@@ -1,0 +1,116 @@
+.vaultbridge-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-ui-smaller);
+}
+
+.vaultbridge-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.vaultbridge-status-dot--synced {
+  background-color: var(--color-green);
+}
+
+.vaultbridge-status-dot--syncing {
+  background-color: var(--color-blue);
+}
+
+.vaultbridge-status-dot--offline {
+  background-color: var(--text-muted);
+}
+
+.vaultbridge-status-dot--error,
+.vaultbridge-status-dot--conflict_pending {
+  background-color: var(--color-red);
+}
+
+.vaultbridge-panel {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vaultbridge-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background-color: var(--background-secondary);
+}
+
+.vaultbridge-card-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.vaultbridge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vaultbridge-metric {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  border-radius: 6px;
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.vaultbridge-metric-label {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.vaultbridge-metric-value {
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+}
+
+.vaultbridge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vaultbridge-recovery-box {
+  font-family: var(--font-monospace);
+  font-size: 0.9em;
+  padding: 10px;
+  border-radius: 6px;
+  background-color: var(--background-primary-alt);
+  border: 1px dashed var(--interactive-accent);
+  word-break: break-all;
+  user-select: text;
+  margin: 8px 0;
+}
+
+.vaultbridge-error-box {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--color-red);
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+
+.vaultbridge-list-item {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  padding: 10px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vaultbridge-muted {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}

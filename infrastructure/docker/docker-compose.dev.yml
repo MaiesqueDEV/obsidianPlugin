@@ -1,0 +1,27 @@
+services:
+  vaultbridge-db:
+    image: postgres:16-alpine
+    container_name: vaultbridge-db-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vaultbridge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vaultbridge_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-vaultbridge}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - vaultbridge_pgdata_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vaultbridge} -d ${POSTGRES_DB:-vaultbridge}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - vaultbridge-dev
+
+volumes:
+  vaultbridge_pgdata_dev:
+
+networks:
+  vaultbridge-dev:
+    driver: bridge

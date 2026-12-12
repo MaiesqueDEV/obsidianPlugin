@@ -1,0 +1,22 @@
+{
+  "name": "@vaultbridge/obsidian-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "node esbuild.config.mjs production",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "clean": "node -e \"require('fs').rmSync('main.js', { force: true }); require('fs').rmSync('main.js.map', { force: true })\""
+  },
+  "dependencies": {
+    "@vaultbridge/crypto": "workspace:*",
+    "@vaultbridge/shared": "workspace:*",
+    "@vaultbridge/sync-protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.2",
+    "obsidian": "^1.8.7"
+  }
+}

@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+**/node_modules
+dist
+**/dist
+.env
+.env.*
+data
+coverage
+apps/obsidian-plugin/main.js
+apps/obsidian-plugin/main.js.map
+*.log

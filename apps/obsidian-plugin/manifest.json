@@ -1,0 +1,10 @@
+{
+  "id": "vaultbridge",
+  "name": "VaultBridge",
+  "version": "0.1.0",
+  "minAppVersion": "1.6.0",
+  "description": "Sincronização própria, bidirecional e criptografada ponta a ponta (E2EE) para cofres Obsidian.",
+  "author": "MaiesqueDEV",
+  "authorUrl": "https://github.com/MaiesqueDEV/obsidianPlugin",
+  "isDesktopOnly": false
+}

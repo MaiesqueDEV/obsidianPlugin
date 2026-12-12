@@ -1,0 +1,26 @@
+{
+  "name": "vaultbridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted, end-to-end encrypted synchronization ecosystem for Obsidian",
+  "license": "MIT",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "build:plugin": "pnpm --filter @vaultbridge/obsidian-plugin build",
+    "build:server": "pnpm --filter @vaultbridge/server build",
+    "dev:server": "pnpm --filter @vaultbridge/server dev",
+    "dev:plugin": "pnpm --filter @vaultbridge/obsidian-plugin dev",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:migrate": "pnpm --filter @vaultbridge/server db:migrate",
+    "clean": "pnpm -r clean"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vitest": "^4.1.0"
+  }
+}
