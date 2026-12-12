@@ -118,18 +118,18 @@ Os arquivos necessários estarão em `apps/obsidian-plugin/`:
 1. Dentro da pasta do seu cofre Obsidian, crie a pasta:
    `<SeuCofre>/.obsidian/plugins/vaultbridge/`
 2. Copie `main.js`, `manifest.json` e `styles.css` para dentro dela.
-3. No Obsidian, vá em **Configurações → Plugins da comunidade**, desative o modo restrito (se necessário), clique em recarregar e ative **VaultBridge**.
+3. No Obsidian, vá em **Configurações → Plugins da comunidade**, desative o modo restrito (se necessário), clique em recarregar e ative **ObsidianSINC**.
 
 ### Instalação no Android / iOS
 1. Copie os mesmos 3 arquivos (`main.js`, `manifest.json`, `styles.css`) para `<SeuCofre>/.obsidian/plugins/vaultbridge/` no dispositivo móvel.
-2. Abra o Obsidian Mobile → **Configurações → Plugins da comunidade** → ative **VaultBridge**.
+2. Abra o Obsidian Mobile → **Configurações → Plugins da comunidade** → ative **ObsidianSINC**.
 
 ---
 
 ## 4. Conectando o Primeiro Cofre e Novos Dispositivos
 
 ### No primeiro dispositivo (ex: Windows)
-1. Abra **Configurações → VaultBridge**.
+1. Abra **Configurações → ObsidianSINC**.
 2. Informe a **URL do servidor** (`https://sync.seudominio.com`) e o **Nome deste dispositivo** (ex: `PC-Windows`).
 3. Clique em **Entrar / Cadastrar** (use o convite ou conta criada na etapa 2).
 4. Clique em **Gerenciar Cofres → Criar novo espaço de sincronização**.
@@ -138,7 +138,7 @@ Os arquivos necessários estarão em `apps/obsidian-plugin/`:
 7. Confirme o resumo da Sincronização Inicial.
 
 ### Nos demais dispositivos (ex: Celular Android, Notebook)
-1. Instale e ative o plugin VaultBridge e configure a mesma **URL do servidor** e um **Nome de dispositivo** distinto (ex: `Celular-Android`).
+1. Instale e ative o plugin **ObsidianSINC** e configure a mesma **URL do servidor** e um **Nome de dispositivo** distinto (ex: `Celular-Android`).
 2. Faça login com sua conta.
 3. Clique em **Gerenciar Cofres → Vincular este cofre** no espaço criado anteriormente.
 4. Digite sua **Senha de Criptografia do Cofre** (ou Chave de Recuperação) para desembrulhar a chave localmente.

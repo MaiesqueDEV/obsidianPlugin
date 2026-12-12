@@ -1,4 +1,4 @@
-# Documentação da API — VaultBridge v1
+# Documentação da API — ObsidianSINC v1
 
 Base URL: `https://sync.seudominio.com`
 

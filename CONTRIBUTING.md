@@ -1,6 +1,6 @@
-# Contribuindo com o VaultBridge
+# Contribuindo com o ObsidianSINC
 
-Agradecemos seu interesse em contribuir com o **VaultBridge**!
+Agradecemos seu interesse em contribuir com o **ObsidianSINC**!
 
 ## Como Contribuir
 

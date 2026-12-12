@@ -2,7 +2,7 @@
 
 **Sincronização própria, bidirecional e com criptografia ponta a ponta (E2EE) para Obsidian — Desktop e Mobile.**
 
-O **ObsidianSINC** *(anteriormente nome provisório VaultBridge)* é um ecossistema open source e self-hosted composto por um **Plugin Obsidian multiplataforma** (Windows, Linux, macOS, Android e iOS) e um **Servidor Node.js/PostgreSQL** pronto para **Dokploy**, **Docker Compose**, **Coolify**, **Portainer** ou qualquer VPS Linux, projetado desde o primeiro dia para que o servidor **nunca consiga ler suas notas, anexos ou nomes de arquivos**.
+O **ObsidianSINC** é um ecossistema open source e self-hosted composto por um **Plugin Obsidian multiplataforma** (Windows, Linux, macOS, Android e iOS) e um **Servidor Node.js/PostgreSQL** pronto para **Dokploy**, **Docker Compose**, **Coolify**, **Portainer** ou qualquer VPS Linux, projetado desde o primeiro dia para que o servidor **nunca consiga ler suas notas, anexos ou nomes de arquivos**.
 
 ---
 
