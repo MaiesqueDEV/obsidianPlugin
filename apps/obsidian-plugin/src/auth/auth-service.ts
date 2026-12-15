@@ -1,4 +1,9 @@
-import type { AuthTokensResponse, CreateVaultRequest, Platform } from '@vaultbridge/shared';
+import type {
+  AuthTokensResponse,
+  CreateVaultRequest,
+  Platform,
+  UpdateVaultRequest,
+} from '@vaultbridge/shared';
 import type { DeviceKeyStore } from '../crypto/keystore.js';
 import {
   VaultBridgeHttpClient,
@@ -25,6 +30,7 @@ export interface RemoteDeviceInfo {
 
 export interface RemoteVaultInfo {
   id: string;
+  displayName?: string | null;
   encryptedNameBase64: string;
   vaultSaltBase64: string;
   kdfParams: CreateVaultRequest['kdfParams'];
@@ -196,6 +202,15 @@ export class AuthService {
     const res = await this.http.requestJson<{ vault: RemoteVaultInfo }>('POST', '/api/v1/vaults', {
       body: payload,
     });
+    return res.vault;
+  }
+
+  async updateVault(vaultId: string, payload: UpdateVaultRequest): Promise<RemoteVaultInfo> {
+    const res = await this.http.requestJson<{ vault: RemoteVaultInfo }>(
+      'PATCH',
+      `/api/v1/vaults/${vaultId}`,
+      { body: payload },
+    );
     return res.vault;
   }
 

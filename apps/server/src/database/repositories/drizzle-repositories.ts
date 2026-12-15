@@ -319,6 +319,7 @@ export function createDrizzleRepositories(db: Database): ServerRepositories {
           .values({
             ...(input.id ? { id: input.id } : {}),
             ownerUserId: input.ownerUserId,
+            displayName: input.displayName ?? null,
             encryptedName: input.encryptedName,
             vaultSalt: input.vaultSalt,
             kdfParams: input.kdfParams,
@@ -336,6 +337,7 @@ export function createDrizzleRepositories(db: Database): ServerRepositories {
         const [row] = await db
           .update(vaults)
           .set({
+            ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}),
             ...(patch.encryptedName ? { encryptedName: patch.encryptedName } : {}),
             ...(patch.retentionDays !== undefined ? { retentionDays: patch.retentionDays } : {}),
             ...(patch.maxRevisionsPerFile !== undefined

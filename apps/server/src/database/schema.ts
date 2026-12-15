@@ -92,6 +92,7 @@ export const vaults = pgTable(
     ownerUserId: uuid('owner_user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    displayName: text('display_name'),
     encryptedName: bytea('encrypted_name').notNull(),
     vaultSalt: bytea('vault_salt').notNull(),
     kdfParams: jsonb('kdf_params').$type<KdfParams>().notNull(),

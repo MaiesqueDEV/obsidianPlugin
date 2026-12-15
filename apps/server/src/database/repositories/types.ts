@@ -47,6 +47,7 @@ export interface RefreshTokenRecord {
 export interface VaultRecord {
   id: string;
   ownerUserId: string;
+  displayName: string | null;
   encryptedName: Buffer;
   vaultSalt: Buffer;
   kdfParams: KdfParams;
@@ -207,6 +208,7 @@ export interface ServerRepositories {
     create(input: {
       id?: string;
       ownerUserId: string;
+      displayName?: string | null;
       encryptedName: Buffer;
       vaultSalt: Buffer;
       kdfParams: KdfParams;
@@ -219,6 +221,7 @@ export interface ServerRepositories {
       vaultId: string,
       ownerUserId: string,
       patch: {
+        displayName?: string | null;
         encryptedName?: Buffer;
         retentionDays?: number;
         maxRevisionsPerFile?: number;

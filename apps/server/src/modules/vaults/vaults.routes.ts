@@ -18,6 +18,7 @@ export interface VaultRoutesDeps {
 function serializeVault(v: VaultRecord) {
   return {
     id: v.id,
+    displayName: v.displayName,
     encryptedNameBase64: v.encryptedName.toString('base64'),
     vaultSaltBase64: v.vaultSalt.toString('base64'),
     kdfParams: v.kdfParams,
@@ -69,6 +70,7 @@ export async function registerVaultRoutes(
     const created = await deps.repos.vaults.create({
       id: body.vaultId,
       ownerUserId: auth.userId,
+      displayName: body.displayName ?? null,
       encryptedName: Buffer.from(body.encryptedNameBase64, 'base64'),
       vaultSalt,
       kdfParams: body.kdfParams,
@@ -157,6 +159,9 @@ export async function registerVaultRoutes(
     }
 
     const updated = await deps.repos.vaults.updateForOwner(idCheck.data, auth.userId, {
+      ...(bodyCheck.data.displayName !== undefined
+        ? { displayName: bodyCheck.data.displayName }
+        : {}),
       ...(bodyCheck.data.encryptedNameBase64
         ? { encryptedName: Buffer.from(bodyCheck.data.encryptedNameBase64, 'base64') }
         : {}),

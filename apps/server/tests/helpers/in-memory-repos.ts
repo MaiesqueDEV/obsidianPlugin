@@ -219,6 +219,7 @@ export function createInMemoryRepositories(): {
         const v: VaultRecord = {
           id: input.id ?? randomUUID(),
           ownerUserId: input.ownerUserId,
+          displayName: input.displayName ?? null,
           encryptedName: input.encryptedName,
           vaultSalt: input.vaultSalt,
           kdfParams: input.kdfParams,
@@ -238,6 +239,7 @@ export function createInMemoryRepositories(): {
       async updateForOwner(vaultId, ownerUserId, patch) {
         const v = vaults.get(vaultId);
         if (!v || v.ownerUserId !== ownerUserId || v.deletedAt !== null) return null;
+        if (patch.displayName !== undefined) v.displayName = patch.displayName;
         if (patch.encryptedName) v.encryptedName = patch.encryptedName;
         if (patch.retentionDays !== undefined) v.retentionDays = patch.retentionDays;
         if (patch.maxRevisionsPerFile !== undefined) {

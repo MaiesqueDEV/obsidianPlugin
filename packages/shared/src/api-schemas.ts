@@ -62,6 +62,7 @@ export const updateDeviceRequestSchema = z.object({
 
 export const createVaultRequestSchema = z.object({
   vaultId: uuidSchema.optional(),
+  displayName: z.string().trim().min(1).max(100).nullable().optional(),
   encryptedNameBase64: base64StringSchema,
   vaultSaltBase64: base64StringSchema,
   kdfParams: kdfParamsSchema,
@@ -72,6 +73,7 @@ export const createVaultRequestSchema = z.object({
 });
 
 export const updateVaultRequestSchema = z.object({
+  displayName: z.string().trim().min(1).max(100).nullable().optional(),
   encryptedNameBase64: base64StringSchema.optional(),
   retentionDays: z.number().int().min(1).max(365).optional(),
   maxRevisionsPerFile: z.number().int().min(1).max(200).optional(),

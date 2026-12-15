@@ -101,13 +101,21 @@ export class VaultsModal extends Modal {
             this.plugin.settings.linkedVaultName = displayName;
             await this.plugin.saveSettings();
           }
+          // Preenche automaticamente o rótulo no servidor para cofres criados antes da v0.2.1
+          if (displayName && !vault.displayName) {
+            void this.plugin.authService.updateVault(vault.id, { displayName }).catch(() => {});
+          }
         } catch {
           displayName = null;
         }
       }
 
-      const nameEncrypted = displayName === null;
-      if (nameEncrypted) {
+      if (!displayName && vault.displayName && vault.displayName.trim().length > 0) {
+        displayName = vault.displayName.trim();
+      }
+
+      const nameHidden = displayName === null;
+      if (nameHidden) {
         encryptedIndex++;
         displayName = `Cofre criptografado #${encryptedIndex}`;
       }
@@ -123,16 +131,17 @@ export class VaultsModal extends Modal {
         text: `${displayName}${statusTag}`,
       });
 
-      if (nameEncrypted) {
+      if (nameHidden) {
         card.createDiv({
           cls: 'vaultbridge-muted',
-          text: 'Nome protegido por criptografia ponta a ponta — vincule com sua senha E2EE para abrir.',
+          text: 'Nome oculto por privacidade — vincule com sua senha E2EE para revelar.',
         });
       }
 
+      const createdDate = new Date(vault.createdAt).toLocaleDateString('pt-BR');
       card.createDiv({
         cls: 'vaultbridge-muted',
-        text: `Arquivos: ${vault.stats?.fileCount ?? 0} • Armazenamento: ${formatBytes(vault.stats?.totalEncryptedBytes ?? 0)} • Dispositivos ativos: ${vault.stats?.deviceCount ?? 0}`,
+        text: `Criado em: ${createdDate} • Arquivos: ${vault.stats?.fileCount ?? 0} • Armazenamento: ${formatBytes(vault.stats?.totalEncryptedBytes ?? 0)} • Dispositivos ativos: ${vault.stats?.deviceCount ?? 0}`,
       });
 
       const buttonText = isUnlocked
@@ -169,12 +178,24 @@ export class VaultsModal extends Modal {
     let vaultName = this.app.vault.getName() || 'Meu Cofre';
     let passphrase = '';
     let confirmPassphrase = '';
+    let hideNameOnServer = false;
 
     new Setting(contentEl).setName('Nome do espaço').addText((t) =>
       t.setValue(vaultName).onChange((v) => {
         vaultName = v.trim();
       }),
     );
+
+    new Setting(contentEl)
+      .setName('Ocultar nome do cofre no servidor (privacidade extrema)')
+      .setDesc(
+        'Se ativado, outros dispositivos verão apenas "Cofre criptografado #N" até você desbloquear com a senha. Desativado por padrão para facilitar identificar seus cofres. Notas e arquivos continuam sempre 100% criptografados.',
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(hideNameOnServer).onChange((v) => {
+          hideNameOnServer = v;
+        }),
+      );
 
     new Setting(contentEl)
       .setName('Senha de criptografia do cofre (E2EE)')
@@ -222,6 +243,7 @@ export class VaultsModal extends Modal {
 
               await this.plugin.authService.createVault({
                 vaultId,
+                displayName: hideNameOnServer ? null : vaultName,
                 encryptedNameBase64: serializeBytesBase64(encryptedName),
                 vaultSaltBase64: serializeBytesBase64(bundle.vaultSalt),
                 kdfParams: bundle.kdfParams,
@@ -336,7 +358,13 @@ export class VaultsModal extends Modal {
                   deserializeBytesBase64(vault.encryptedNameBase64),
                 );
               } catch {
-                decryptedName = undefined;
+                decryptedName = vault.displayName ?? undefined;
+              }
+
+              if (decryptedName && !vault.displayName) {
+                void this.plugin.authService
+                  .updateVault(vault.id, { displayName: decryptedName })
+                  .catch(() => {});
               }
 
               await this.plugin.authService.linkCurrentDeviceToVault(vault.id);

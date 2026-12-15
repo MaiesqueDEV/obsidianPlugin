@@ -2,6 +2,12 @@
 
 Todas as mudanças notáveis do projeto **VaultBridge** serão documentadas neste arquivo.
 
+## [0.2.1] - 2026-12-15
+
+### Melhorado
+- **Exibição do nome real dos cofres em novos dispositivos:** adicionada migração SQL `0001_vault_display_name.sql` e campo opcional `displayName` nos espaços de sincronização, permitindo ver o nome de cada cofre (e sua data de criação) antes de vincular em novos celulares/PCs — mantendo notas, anexos e nomes de arquivos 100% criptografados ponta a ponta (com opção para ocultar o nome do cofre no servidor caso desejado).
+- Cofres criados anteriormente têm o nome sincronizado automaticamente assim que forem desbloqueados uma vez.
+
 ## [0.2.0] - 2026-12-15
 
 ### Adicionado
