@@ -251,7 +251,7 @@ export default class VaultBridgePlugin extends Plugin {
       email,
       password,
       deviceId: this.settings.deviceId ?? undefined,
-      deviceName: this.settings.deviceName,
+      deviceName: this.settings.deviceName || 'Dispositivo Obsidian',
       platform: detectObsidianPlatform(),
       appVersion: this.manifest.version,
     });
@@ -269,7 +269,7 @@ export default class VaultBridgePlugin extends Plugin {
     await this.authService.register({
       email,
       password,
-      deviceName: this.settings.deviceName,
+      deviceName: this.settings.deviceName || 'Dispositivo Obsidian',
       platform: detectObsidianPlatform(),
       appVersion: this.manifest.version,
       inviteCode,
@@ -307,7 +307,7 @@ export default class VaultBridgePlugin extends Plugin {
       config: {
         vaultId,
         deviceId: session.device?.id ?? this.settings.deviceId ?? 'unknown',
-        deviceName: this.settings.deviceName,
+        deviceName: this.settings.deviceName || 'Dispositivo Obsidian',
         maxFileSizeMb: this.settings.maxFileSizeMb,
         conflictStrategy: this.settings.conflictStrategy,
         ignorePatterns: this.settings.ignorePatterns,

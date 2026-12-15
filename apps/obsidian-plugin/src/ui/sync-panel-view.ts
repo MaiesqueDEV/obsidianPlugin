@@ -68,7 +68,7 @@ export class SyncPanelView extends ItemView {
     statusCard.createDiv({
       cls: 'vaultbridge-muted',
       text: session.authenticated
-        ? `Conta conectada • Dispositivo: ${this.plugin.settings.deviceName}`
+        ? `Conta conectada • Dispositivo: ${this.plugin.settings.deviceName || 'Dispositivo Obsidian'}`
         : 'Conta não conectada',
     });
     if (this.plugin.settings.linkedVaultId) {

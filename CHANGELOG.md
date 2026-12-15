@@ -2,6 +2,12 @@
 
 Todas as mudanças notáveis do projeto **VaultBridge** serão documentadas neste arquivo.
 
+## [0.2.2] - 2026-12-15
+
+### Melhorado
+- **Linguagem muito mais intuitiva na tela de Cofres:** substituído o termo técnico "espaço de sincronização" por ações claras (**Ativar sincronização para este cofre**, **Cofres já sincronizados na sua conta**, **Conectar a este cofre** e **Parar de sincronizar este cofre**).
+- **Inputs e placeholders corrigidos:** removidos valores pré-preenchidos que obrigavam o usuário a apagar o texto antes de digitar (em *Nome deste dispositivo* e *Nome do cofre na nuvem*), adicionados placeholders reais + `autocomplete="off"` nos campos de e-mail, senha e convite, e seleção automática ao focar nos campos numéricos.
+
 ## [0.2.1] - 2026-12-15
 
 ### Melhorado

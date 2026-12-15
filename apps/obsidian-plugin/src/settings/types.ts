@@ -47,7 +47,7 @@ export const DEFAULT_SETTINGS: VaultBridgeSettings = {
   locale: 'pt-BR',
   serverUrl: '',
   deviceId: null,
-  deviceName: 'Meu Dispositivo Obsidian',
+  deviceName: '',
   linkedVaultId: null,
   linkedVaultName: null,
   autoSync: true,
@@ -102,6 +102,11 @@ export function sanitizeSettings(raw: unknown): VaultBridgeSettings {
 
   merged.serverUrl =
     typeof merged.serverUrl === 'string' ? merged.serverUrl.trim().replace(/\/+$/, '') : '';
+  merged.deviceName =
+    typeof merged.deviceName === 'string' &&
+    merged.deviceName.trim() !== 'Meu Dispositivo Obsidian'
+      ? merged.deviceName.trim()
+      : '';
   merged.linkedVaultName =
     typeof merged.linkedVaultName === 'string' && merged.linkedVaultName.trim().length > 0
       ? merged.linkedVaultName.trim()

@@ -51,14 +51,16 @@ export class AuthModal extends Modal {
           }),
       );
 
-    new Setting(contentEl).setName('E-mail').addText((text) =>
+    new Setting(contentEl).setName('E-mail').addText((text) => {
+      text.inputEl.type = 'email';
+      text.inputEl.autocomplete = 'off';
       text
-        .setPlaceholder('voce@seudominio.com')
+        .setPlaceholder('Digite seu e-mail')
         .setValue(this.email)
         .onChange((v) => {
           this.email = v.trim();
-        }),
-    );
+        });
+    });
 
     new Setting(contentEl)
       .setName('Senha da conta')
@@ -69,23 +71,28 @@ export class AuthModal extends Modal {
       )
       .addText((text) => {
         text.inputEl.type = 'password';
-        text.setValue(this.password).onChange((v) => {
-          this.password = v;
-        });
+        text.inputEl.autocomplete = 'off';
+        text
+          .setPlaceholder('Digite sua senha')
+          .setValue(this.password)
+          .onChange((v) => {
+            this.password = v;
+          });
       });
 
     if (this.mode === 'register') {
       new Setting(contentEl)
         .setName('Código de convite (se exigido pelo servidor)')
         .setDesc('Necessário quando o servidor está em modo invite_only.')
-        .addText((text) =>
+        .addText((text) => {
+          text.inputEl.autocomplete = 'off';
           text
-            .setPlaceholder('VBI-...')
+            .setPlaceholder('Cole o código VBI-...')
             .setValue(this.inviteCode)
             .onChange((v) => {
               this.inviteCode = v.trim();
-            }),
-        );
+            });
+        });
     }
 
     new Setting(contentEl).addButton((btn) =>

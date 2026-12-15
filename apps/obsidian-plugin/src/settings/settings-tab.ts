@@ -54,11 +54,13 @@ export class VaultBridgeSettingTab extends PluginSettingTab {
           }),
       );
 
+    const effectiveDeviceName = this.plugin.settings.deviceName || 'Dispositivo Obsidian';
+
     new Setting(containerEl)
       .setName(t.settings.connectionStatusName)
       .setDesc(
         session.authenticated
-          ? `Conectado • Dispositivo: ${this.plugin.settings.deviceName}`
+          ? `Conectado • Dispositivo: ${effectiveDeviceName}`
           : 'Nenhuma conta conectada. Faça login ou crie uma conta no seu servidor.',
       )
       .addButton((btn) =>
@@ -93,15 +95,16 @@ export class VaultBridgeSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName(t.settings.deviceNameName)
       .setDesc(t.settings.deviceNameDesc)
-      .addText((text) =>
+      .addText((text) => {
+        text.inputEl.autocomplete = 'off';
         text
-          .setPlaceholder('Notebook Windows')
+          .setPlaceholder('Ex: Notebook Windows ou Celular Android')
           .setValue(this.plugin.settings.deviceName)
           .onChange(async (value) => {
-            this.plugin.settings.deviceName = value.trim() || 'Dispositivo Obsidian';
+            this.plugin.settings.deviceName = value.trim();
             await this.plugin.saveSettings();
-          }),
-      )
+          });
+      })
       .addButton((btn) =>
         btn
           .setButtonText('Gerenciar Dispositivos')
@@ -109,12 +112,12 @@ export class VaultBridgeSettingTab extends PluginSettingTab {
           .onClick(() => new DevicesModal(this.app, this.plugin).open()),
       );
 
-    const vaultLabel = this.plugin.settings.linkedVaultName ?? 'Espaço vinculado';
+    const vaultLabel = this.plugin.settings.linkedVaultName ?? 'Cofre conectado';
     const vaultStatusDesc = this.plugin.settings.linkedVaultId
       ? this.plugin.getSyncEngine()
-        ? `${vaultLabel} — Ativo e desbloqueado`
+        ? `${vaultLabel} — Sincronização ativa`
         : `${vaultLabel} — Bloqueado (clique em Gerenciar Cofres para digitar a senha E2EE)`
-      : 'Nenhum espaço de sincronização vinculado a este cofre local.';
+      : 'Nenhum cofre conectado ainda. Clique em Gerenciar Cofres para ativar ou conectar.';
 
     new Setting(containerEl)
       .setName(t.settings.linkedVaultName)
@@ -198,8 +201,10 @@ export class VaultBridgeSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName(t.settings.reconcileIntervalName)
       .setDesc(t.settings.reconcileIntervalDesc)
-      .addText((text) =>
+      .addText((text) => {
+        text.inputEl.addEventListener('focus', () => text.inputEl.select());
         text
+          .setPlaceholder('300')
           .setValue(String(this.plugin.settings.reconcileIntervalSeconds))
           .onChange(async (value) => {
             const parsed = Number.parseInt(value, 10);
@@ -207,21 +212,25 @@ export class VaultBridgeSettingTab extends PluginSettingTab {
               this.plugin.settings.reconcileIntervalSeconds = parsed;
               await this.plugin.saveSettings();
             }
-          }),
-      );
+          });
+      });
 
     new Setting(containerEl)
       .setName(t.settings.maxFileSizeName)
       .setDesc(t.settings.maxFileSizeDesc)
-      .addText((text) =>
-        text.setValue(String(this.plugin.settings.maxFileSizeMb)).onChange(async (value) => {
-          const parsed = Number.parseInt(value, 10);
-          if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 500) {
-            this.plugin.settings.maxFileSizeMb = parsed;
-            await this.plugin.saveSettings();
-          }
-        }),
-      );
+      .addText((text) => {
+        text.inputEl.addEventListener('focus', () => text.inputEl.select());
+        text
+          .setPlaceholder('50')
+          .setValue(String(this.plugin.settings.maxFileSizeMb))
+          .onChange(async (value) => {
+            const parsed = Number.parseInt(value, 10);
+            if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 500) {
+              this.plugin.settings.maxFileSizeMb = parsed;
+              await this.plugin.saveSettings();
+            }
+          });
+      });
 
     new Setting(containerEl)
       .setName(t.settings.conflictStrategyName)
@@ -245,15 +254,19 @@ export class VaultBridgeSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName(t.settings.retentionDaysName)
       .setDesc(t.settings.retentionDaysDesc)
-      .addText((text) =>
-        text.setValue(String(this.plugin.settings.retentionDaysHint)).onChange(async (value) => {
-          const parsed = Number.parseInt(value, 10);
-          if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 365) {
-            this.plugin.settings.retentionDaysHint = parsed;
-            await this.plugin.saveSettings();
-          }
-        }),
-      )
+      .addText((text) => {
+        text.inputEl.addEventListener('focus', () => text.inputEl.select());
+        text
+          .setPlaceholder('30')
+          .setValue(String(this.plugin.settings.retentionDaysHint))
+          .onChange(async (value) => {
+            const parsed = Number.parseInt(value, 10);
+            if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 365) {
+              this.plugin.settings.retentionDaysHint = parsed;
+              await this.plugin.saveSettings();
+            }
+          });
+      })
       .addButton((btn) =>
         btn
           .setButtonText('Abrir Lixeira')
