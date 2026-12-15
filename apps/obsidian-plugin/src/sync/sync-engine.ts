@@ -34,6 +34,7 @@ import type { ConflictStrategy } from '@vaultbridge/sync-protocol';
 import { EchoSuppressionRegistry } from './echo-suppression.js';
 import { shouldIgnoreVaultPath } from './ignore-matcher.js';
 import type { VaultFsAdapter } from './vault-fs-adapter.js';
+import type { ObsidianConfigSyncOptions } from '../settings/types.js';
 
 const META_CURSOR_KEY = '__vault_cursor_seq__';
 
@@ -78,6 +79,7 @@ export interface SyncEngineConfig {
   maxFileSizeMb: number;
   conflictStrategy: ConflictStrategy;
   ignorePatterns: string[];
+  configSync?: ObsidianConfigSyncOptions;
   chunkSizeBytes?: number;
 }
 
@@ -194,7 +196,7 @@ export class SyncEngine {
    * Enfileira criação ou modificação local (funciona perfeitamente offline).
    */
   async enqueueLocalUpsert(rawPath: string): Promise<void> {
-    if (shouldIgnoreVaultPath(rawPath, this.deps.config.ignorePatterns)) return;
+    if (shouldIgnoreVaultPath(rawPath, this.deps.config.ignorePatterns, this.deps.config.configSync)) return;
 
     const validation = normalizeAndValidateVaultPath(rawPath);
     if (!validation.valid || !validation.normalized) return;
@@ -237,7 +239,7 @@ export class SyncEngine {
    */
   async enqueueLocalDelete(rawPath: string): Promise<void> {
     if (this.echoSuppression.isSuppressed(rawPath)) return;
-    if (shouldIgnoreVaultPath(rawPath, this.deps.config.ignorePatterns)) return;
+    if (shouldIgnoreVaultPath(rawPath, this.deps.config.ignorePatterns, this.deps.config.configSync)) return;
 
     const validation = normalizeAndValidateVaultPath(rawPath);
     if (!validation.valid || !validation.normalized) return;
@@ -279,7 +281,7 @@ export class SyncEngine {
    */
   async enqueueLocalRename(oldRawPath: string, newRawPath: string): Promise<void> {
     if (this.echoSuppression.isSuppressed(newRawPath)) return;
-    if (shouldIgnoreVaultPath(newRawPath, this.deps.config.ignorePatterns)) {
+    if (shouldIgnoreVaultPath(newRawPath, this.deps.config.ignorePatterns, this.deps.config.configSync)) {
       await this.enqueueLocalDelete(oldRawPath);
       return;
     }
@@ -334,7 +336,7 @@ export class SyncEngine {
     let queued = 0;
 
     for (const file of diskFiles) {
-      if (shouldIgnoreVaultPath(file.path, this.deps.config.ignorePatterns)) continue;
+      if (shouldIgnoreVaultPath(file.path, this.deps.config.ignorePatterns, this.deps.config.configSync)) continue;
       const val = normalizeAndValidateVaultPath(file.path);
       if (!val.valid || !val.normalized) continue;
       const path = val.normalized;
@@ -380,7 +382,7 @@ export class SyncEngine {
     const localSnapshots: LocalFileSnapshot[] = [];
 
     for (const file of diskFiles) {
-      if (shouldIgnoreVaultPath(file.path, this.deps.config.ignorePatterns)) continue;
+      if (shouldIgnoreVaultPath(file.path, this.deps.config.ignorePatterns, this.deps.config.configSync)) continue;
       const val = normalizeAndValidateVaultPath(file.path);
       if (!val.valid || !val.normalized) continue;
       const bytes = await this.deps.fs.readBinary(val.normalized);
@@ -671,6 +673,15 @@ export class SyncEngine {
     }
 
     const metadata = await this.decryptRemoteMetadata(remote);
+    if (
+      shouldIgnoreVaultPath(
+        metadata.path,
+        this.deps.config.ignorePatterns,
+        this.deps.config.configSync,
+      )
+    ) {
+      return;
+    }
     const pendingOp = await this.deps.store.get<PendingSyncOperation>('op_queue', remote.fileId);
 
     // Verifica se houve edição local efetiva no arquivo no disco

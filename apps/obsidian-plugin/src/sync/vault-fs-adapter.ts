@@ -1,4 +1,6 @@
 import type { App } from 'obsidian';
+import { DEFAULT_CONFIG_SYNC, type ObsidianConfigSyncOptions } from '../settings/types.js';
+import { shouldIgnoreVaultPath } from './ignore-matcher.js';
 
 export interface VaultFileInfo {
   path: string;
@@ -23,9 +25,11 @@ export interface VaultFsAdapter {
 
 export class ObsidianVaultFsAdapter implements VaultFsAdapter {
   private readonly app: App;
+  private readonly getConfigSync: () => ObsidianConfigSyncOptions;
 
-  constructor(app: App) {
+  constructor(app: App, getConfigSync?: () => ObsidianConfigSyncOptions) {
     this.app = app;
+    this.getConfigSync = getConfigSync ?? (() => DEFAULT_CONFIG_SYNC);
   }
 
   private async ensureParentDir(filePath: string): Promise<void> {
@@ -40,14 +44,87 @@ export class ObsidianVaultFsAdapter implements VaultFsAdapter {
     }
   }
 
+  private async walkObsidianDir(
+    dirPath: string,
+    configSync: ObsidianConfigSyncOptions,
+    out: VaultFileInfo[],
+  ): Promise<void> {
+    if (!(await this.app.vault.adapter.exists(dirPath))) return;
+    const listed = await this.app.vault.adapter.list(dirPath);
+
+    for (const filePath of listed.files) {
+      if (shouldIgnoreVaultPath(filePath, [], configSync)) continue;
+      const st = await this.app.vault.adapter.stat(filePath);
+      if (st && st.type === 'file') {
+        out.push({
+          path: filePath,
+          size: st.size,
+          mtimeMs: st.mtime,
+          ctimeMs: st.ctime,
+        });
+      }
+    }
+
+    for (const subDir of listed.folders) {
+      const lower = subDir.toLowerCase();
+      if (
+        lower.startsWith('.obsidian/plugins/vaultsinc') ||
+        lower.startsWith('.obsidian/plugins/vaultbridge') ||
+        lower.startsWith('.obsidian/cache')
+      ) {
+        continue;
+      }
+      await this.walkObsidianDir(subDir, configSync, out);
+    }
+  }
+
   async listFiles(): Promise<VaultFileInfo[]> {
-    const files = this.app.vault.getFiles();
-    return files.map((f) => ({
+    const files: VaultFileInfo[] = this.app.vault.getFiles().map((f) => ({
       path: f.path,
       size: f.stat.size,
       mtimeMs: f.stat.mtime,
       ctimeMs: f.stat.ctime,
     }));
+
+    const configSync = this.getConfigSync();
+    const anyConfigSync =
+      configSync.syncThemes ||
+      configSync.syncSnippets ||
+      configSync.syncHotkeysAndEditor ||
+      configSync.syncCommunityPlugins;
+
+    if (anyConfigSync) {
+      const configFiles: VaultFileInfo[] = [];
+      // Lista arquivos de nível raiz de `.obsidian/` (ex: appearance.json, hotkeys.json, community-plugins.json)
+      if (await this.app.vault.adapter.exists('.obsidian')) {
+        const rootListed = await this.app.vault.adapter.list('.obsidian');
+        for (const f of rootListed.files) {
+          if (shouldIgnoreVaultPath(f, [], configSync)) continue;
+          const st = await this.app.vault.adapter.stat(f);
+          if (st && st.type === 'file') {
+            configFiles.push({ path: f, size: st.size, mtimeMs: st.mtime, ctimeMs: st.ctime });
+          }
+        }
+      }
+      if (configSync.syncThemes) {
+        await this.walkObsidianDir('.obsidian/themes', configSync, configFiles);
+      }
+      if (configSync.syncSnippets) {
+        await this.walkObsidianDir('.obsidian/snippets', configSync, configFiles);
+      }
+      if (configSync.syncCommunityPlugins) {
+        await this.walkObsidianDir('.obsidian/plugins', configSync, configFiles);
+      }
+
+      const existingPaths = new Set(files.map((f) => f.path));
+      for (const cf of configFiles) {
+        if (!existingPaths.has(cf.path)) {
+          files.push(cf);
+        }
+      }
+    }
+
+    return files;
   }
 
   async exists(path: string): Promise<boolean> {

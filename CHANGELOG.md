@@ -2,6 +2,16 @@
 
 Todas as mudanças notáveis do projeto **VaultBridge** serão documentadas neste arquivo.
 
+## [0.2.0] - 2026-12-15
+
+### Adicionado
+- **Sincronização seletiva opcional de `.obsidian/`:** novas chavinhas independentes nas configurações para compartilhar **Temas e aparência**, **Snippets CSS**, **Atalhos e preferências do editor** e **Plugins da comunidade** entre cofres/dispositivos (mantendo `.obsidian/workspace*.json` e o próprio `VaultSINC` sempre bloqueados por segurança).
+- **Histórico recolhível de dispositivos revogados:** dispositivos revogados somem imediatamente da lista ativa e ficam em uma seção recolhível separada para auditoria opcional.
+
+### Melhorado
+- **Privacidade visual e clareza na interface:** removidos UUIDs/IDs técnicos das telas de Configurações e Gerenciamento de Cofres, exibindo o nome amigável do cofre e rótulo limpo (`Cofre criptografado #N`) para espaços ainda não desbloqueados no aparelho.
+- **Desbloqueio automático aprimorado:** o cofre vinculado agora é desbloqueado automaticamente via `IndexedDB` também ao abrir offline ou logo após refazer login, evitando o status `(Bloqueado)` desnecessário.
+
 ## [0.1.3] - 2026-12-12
 
 ### Alterado

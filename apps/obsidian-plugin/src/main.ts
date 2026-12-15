@@ -181,9 +181,16 @@ export default class VaultBridgePlugin extends Plugin {
     // Retoma sincronização imediatamente quando a rede volta ou o app Mobile volta ao primeiro plano
     if (typeof window !== 'undefined') {
       this.boundOnlineHandler = () => {
-        if (this.settings.autoSync && this.syncEngine) {
-          void this.syncEngine.syncNow().catch(() => {});
-        }
+        if (!this.settings.autoSync) return;
+        void (async () => {
+          if (!this.authService.getSessionState().authenticated) {
+            const restored = await this.authService.refreshSession().catch(() => false);
+            if (restored) {
+              await this.tryAutoUnlockLinkedVault(true);
+            }
+          }
+          await this.syncEngine?.syncNow().catch(() => {});
+        })();
       };
       window.addEventListener('online', this.boundOnlineHandler);
     }
@@ -209,20 +216,32 @@ export default class VaultBridgePlugin extends Plugin {
     );
   }
 
+  private async tryAutoUnlockLinkedVault(startNetwork: boolean): Promise<boolean> {
+    if (!this.settings.linkedVaultId || this.settings.keepKeyInMemoryOnly) {
+      return false;
+    }
+    const keyring = await this.keyStore.loadVaultKeyring(this.settings.linkedVaultId);
+    if (!keyring) {
+      return false;
+    }
+    await this.activateVaultSync(
+      this.settings.linkedVaultId,
+      keyring,
+      this.settings.linkedVaultName ?? undefined,
+      startNetwork,
+    );
+    return true;
+  }
+
   private async bootstrapSessionAndSync(): Promise<void> {
     if (!this.settings.serverUrl) return;
-    const restored = await this.authService.refreshSession();
-    if (!restored) return;
 
-    if (this.settings.linkedVaultId) {
-      const keyring = await this.keyStore.loadVaultKeyring(this.settings.linkedVaultId);
-      if (keyring) {
-        await this.activateVaultSync(this.settings.linkedVaultId, keyring);
-        if (this.settings.autoSync) {
-          await this.syncEngine?.reconcileLocalVault();
-          await this.syncEngine?.syncNow().catch(() => {});
-        }
-      }
+    const restored = await this.authService.refreshSession().catch(() => false);
+    const unlocked = await this.tryAutoUnlockLinkedVault(restored);
+
+    if (restored && unlocked && this.settings.autoSync) {
+      await this.syncEngine?.reconcileLocalVault();
+      await this.syncEngine?.syncNow().catch(() => {});
     }
     this.refreshOpenPanels();
   }
@@ -236,6 +255,13 @@ export default class VaultBridgePlugin extends Plugin {
       platform: detectObsidianPlatform(),
       appVersion: this.manifest.version,
     });
+    const unlocked = await this.tryAutoUnlockLinkedVault(true);
+    if (unlocked && this.settings.autoSync) {
+      void this.syncEngine
+        ?.reconcileLocalVault()
+        .then(() => this.syncEngine?.syncNow())
+        .catch(() => {});
+    }
     this.refreshOpenPanels();
   }
 
@@ -255,15 +281,24 @@ export default class VaultBridgePlugin extends Plugin {
     this.teardownSyncRuntime();
     await this.authService.logout();
     this.settings.linkedVaultId = null;
+    this.settings.linkedVaultName = null;
     await this.saveSettings();
     this.updateStatusBar('offline');
     this.refreshOpenPanels();
   }
 
-  async activateVaultSync(vaultId: string, keyring: VaultKeyring): Promise<void> {
+  async activateVaultSync(
+    vaultId: string,
+    keyring: VaultKeyring,
+    vaultName?: string,
+    startNetwork = true,
+  ): Promise<void> {
     this.teardownSyncRuntime();
 
     this.settings.linkedVaultId = vaultId;
+    if (vaultName && vaultName.trim().length > 0) {
+      this.settings.linkedVaultName = vaultName.trim();
+    }
     await this.saveSettings();
     await this.keyStore.saveVaultKeyring(keyring, this.settings.keepKeyInMemoryOnly);
 
@@ -276,8 +311,9 @@ export default class VaultBridgePlugin extends Plugin {
         maxFileSizeMb: this.settings.maxFileSizeMb,
         conflictStrategy: this.settings.conflictStrategy,
         ignorePatterns: this.settings.ignorePatterns,
+        configSync: this.settings.configSync,
       },
-      fs: new ObsidianVaultFsAdapter(this.app),
+      fs: new ObsidianVaultFsAdapter(this.app, () => this.settings.configSync),
       store: this.kvStore,
       http: this.authService.http,
       keyring,
@@ -287,27 +323,29 @@ export default class VaultBridgePlugin extends Plugin {
       },
     });
 
-    this.wsClient = new VaultBridgeWsClient({
-      getServerUrl: () => this.settings.serverUrl,
-      getAccessToken: () => this.authService.getAccessToken(),
-      getVaultId: () => this.settings.linkedVaultId,
-      onVaultChanged: () => {
-        if (this.settings.autoSync) {
-          void this.syncEngine?.syncNow().catch(() => {});
-        }
-      },
-      onConnectionStateChange: (connected) => {
-        this.syncEngine?.setWsConnected(connected);
-      },
-      onRevoked: () => {
-        const t = getTranslations(this.settings.locale);
-        this.teardownSyncRuntime();
-        void this.keyStore.wipeAllSecrets();
-        this.updateStatusBar('offline');
-        new Notice(t.notices.deviceRevoked);
-      },
-    });
-    this.wsClient.start();
+    if (startNetwork && this.authService.getSessionState().authenticated) {
+      this.wsClient = new VaultBridgeWsClient({
+        getServerUrl: () => this.settings.serverUrl,
+        getAccessToken: () => this.authService.getAccessToken(),
+        getVaultId: () => this.settings.linkedVaultId,
+        onVaultChanged: () => {
+          if (this.settings.autoSync) {
+            void this.syncEngine?.syncNow().catch(() => {});
+          }
+        },
+        onConnectionStateChange: (connected) => {
+          this.syncEngine?.setWsConnected(connected);
+        },
+        onRevoked: () => {
+          const t = getTranslations(this.settings.locale);
+          this.teardownSyncRuntime();
+          void this.keyStore.wipeAllSecrets();
+          this.updateStatusBar('offline');
+          new Notice(t.notices.deviceRevoked);
+        },
+      });
+      this.wsClient.start();
+    }
     this.refreshOpenPanels();
   }
 
@@ -321,6 +359,7 @@ export default class VaultBridgePlugin extends Plugin {
     await this.kvStore.clear('op_queue');
     await this.kvStore.clear('conflicts');
     this.settings.linkedVaultId = null;
+    this.settings.linkedVaultName = null;
     await this.saveSettings();
     this.updateStatusBar('offline');
     this.refreshOpenPanels();

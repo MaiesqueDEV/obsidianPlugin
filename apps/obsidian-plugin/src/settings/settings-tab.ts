@@ -58,7 +58,7 @@ export class VaultBridgeSettingTab extends PluginSettingTab {
       .setName(t.settings.connectionStatusName)
       .setDesc(
         session.authenticated
-          ? `Conectado como ${session.user?.email ?? ''} • Dispositivo ID: ${session.device?.id ?? '—'}`
+          ? `Conectado • Dispositivo: ${this.plugin.settings.deviceName}`
           : 'Nenhuma conta conectada. Faça login ou crie uma conta no seu servidor.',
       )
       .addButton((btn) =>
@@ -109,13 +109,16 @@ export class VaultBridgeSettingTab extends PluginSettingTab {
           .onClick(() => new DevicesModal(this.app, this.plugin).open()),
       );
 
+    const vaultLabel = this.plugin.settings.linkedVaultName ?? 'Espaço vinculado';
+    const vaultStatusDesc = this.plugin.settings.linkedVaultId
+      ? this.plugin.getSyncEngine()
+        ? `${vaultLabel} — Ativo e desbloqueado`
+        : `${vaultLabel} — Bloqueado (clique em Gerenciar Cofres para digitar a senha E2EE)`
+      : 'Nenhum espaço de sincronização vinculado a este cofre local.';
+
     new Setting(containerEl)
       .setName(t.settings.linkedVaultName)
-      .setDesc(
-        this.plugin.settings.linkedVaultId
-          ? `Espaço vinculado: ${this.plugin.settings.linkedVaultId} (${this.plugin.getSyncEngine() ? 'Desbloqueado' : 'Bloqueado'})`
-          : 'Nenhum espaço de sincronização vinculado a este cofre local.',
-      )
+      .setDesc(vaultStatusDesc)
       .addButton((btn) =>
         btn
           .setButtonText('Gerenciar Cofres')
@@ -132,7 +135,54 @@ export class VaultBridgeSettingTab extends PluginSettingTab {
           }),
       );
 
-    // --- Seção 3: Sincronização e Segurança ---
+    // --- Seção 3: Aparência, Temas e Plugins (Opcional) ---
+    new Setting(containerEl).setName(t.settings.sectionConfigSync).setHeading();
+
+    new Setting(containerEl)
+      .setName(t.settings.syncThemesName)
+      .setDesc(t.settings.syncThemesDesc)
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.configSync.syncThemes).onChange(async (value) => {
+          this.plugin.settings.configSync.syncThemes = value;
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName(t.settings.syncSnippetsName)
+      .setDesc(t.settings.syncSnippetsDesc)
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.configSync.syncSnippets).onChange(async (value) => {
+          this.plugin.settings.configSync.syncSnippets = value;
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName(t.settings.syncHotkeysName)
+      .setDesc(t.settings.syncHotkeysDesc)
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.configSync.syncHotkeysAndEditor)
+          .onChange(async (value) => {
+            this.plugin.settings.configSync.syncHotkeysAndEditor = value;
+            await this.plugin.saveSettings();
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName(t.settings.syncPluginsName)
+      .setDesc(t.settings.syncPluginsDesc)
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.configSync.syncCommunityPlugins)
+          .onChange(async (value) => {
+            this.plugin.settings.configSync.syncCommunityPlugins = value;
+            await this.plugin.saveSettings();
+          }),
+      );
+
+    // --- Seção 4: Sincronização e Segurança ---
     new Setting(containerEl).setName(t.settings.sectionSync).setHeading();
 
     new Setting(containerEl)

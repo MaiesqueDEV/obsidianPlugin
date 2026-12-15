@@ -68,9 +68,16 @@ export class SyncPanelView extends ItemView {
     statusCard.createDiv({
       cls: 'vaultbridge-muted',
       text: session.authenticated
-        ? `Conta: ${session.user?.email ?? ''} • Dispositivo: ${this.plugin.settings.deviceName}`
+        ? `Conta conectada • Dispositivo: ${this.plugin.settings.deviceName}`
         : 'Conta não conectada',
     });
+    if (this.plugin.settings.linkedVaultId) {
+      const vaultLabel = this.plugin.settings.linkedVaultName ?? 'Cofre vinculado';
+      statusCard.createDiv({
+        cls: 'vaultbridge-muted',
+        text: engine ? `Cofre ativo: ${vaultLabel}` : `Cofre bloqueado: ${vaultLabel}`,
+      });
+    }
     statusCard.createDiv({
       cls: 'vaultbridge-muted',
       text: `Última sincronização: ${metrics.lastSyncAt ? new Date(metrics.lastSyncAt).toLocaleString('pt-BR') : 'Nunca'}`,

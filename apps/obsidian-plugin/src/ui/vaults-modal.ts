@@ -82,36 +82,77 @@ export class VaultsModal extends Modal {
       return;
     }
 
+    let encryptedIndex = 0;
+    const activeEngine = this.plugin.getSyncEngine();
+
     for (const vault of vaults) {
       const card = contentEl.createDiv({ cls: 'vaultbridge-list-item' });
       const isLinked = this.plugin.settings.linkedVaultId === vault.id;
+      const isUnlocked = isLinked && activeEngine !== null;
 
-      let displayName = `Cofre ${vault.id.slice(0, 8)}`;
+      let displayName: string | null = null;
       const existingKeyring = await this.plugin.keyStore.loadVaultKeyring(vault.id);
       if (existingKeyring) {
         try {
           displayName = await existingKeyring.decryptVaultName(
             deserializeBytesBase64(vault.encryptedNameBase64),
           );
+          if (isLinked && displayName && this.plugin.settings.linkedVaultName !== displayName) {
+            this.plugin.settings.linkedVaultName = displayName;
+            await this.plugin.saveSettings();
+          }
         } catch {
-          // Mantém fallback
+          displayName = null;
         }
       }
 
+      const nameEncrypted = displayName === null;
+      if (nameEncrypted) {
+        encryptedIndex++;
+        displayName = `Cofre criptografado #${encryptedIndex}`;
+      }
+
+      const statusTag = isUnlocked
+        ? ' (Ativo e sincronizando)'
+        : isLinked
+          ? ' (Vinculado — bloqueado)'
+          : '';
+
       card.createDiv({
         cls: 'vaultbridge-card-title',
-        text: isLinked ? `${displayName} (Vinculado)` : displayName,
+        text: `${displayName}${statusTag}`,
       });
+
+      if (nameEncrypted) {
+        card.createDiv({
+          cls: 'vaultbridge-muted',
+          text: 'Nome protegido por criptografia ponta a ponta — vincule com sua senha E2EE para abrir.',
+        });
+      }
+
       card.createDiv({
         cls: 'vaultbridge-muted',
-        text: `ID: ${vault.id} • Arquivos: ${vault.stats?.fileCount ?? 0} • Armazenamento: ${formatBytes(vault.stats?.totalEncryptedBytes ?? 0)} • Dispositivos: ${vault.stats?.deviceCount ?? 0}`,
+        text: `Arquivos: ${vault.stats?.fileCount ?? 0} • Armazenamento: ${formatBytes(vault.stats?.totalEncryptedBytes ?? 0)} • Dispositivos ativos: ${vault.stats?.deviceCount ?? 0}`,
       });
+
+      const buttonText = isUnlocked
+        ? 'Re-sincronizar agora'
+        : isLinked
+          ? 'Desbloquear cofre'
+          : 'Vincular este cofre';
 
       new Setting(card).addButton((btn) =>
         btn
-          .setButtonText(isLinked ? 'Desbloquear / Re-sincronizar' : 'Vincular este cofre')
+          .setButtonText(buttonText)
           .setCta()
-          .onClick(() => this.renderUnlockVaultForm(vault)),
+          .onClick(async () => {
+            if (isUnlocked) {
+              this.close();
+              await this.launchInitialSync();
+              return;
+            }
+            this.renderUnlockVaultForm(vault);
+          }),
       );
     }
   }
@@ -189,7 +230,7 @@ export class VaultsModal extends Modal {
                 retentionDays: this.plugin.settings.retentionDaysHint,
               });
 
-              await this.plugin.activateVaultSync(vaultId, keyring);
+              await this.plugin.activateVaultSync(vaultId, keyring, vaultName);
               this.renderRecoveryKeyScreen(vaultName, bundle.recoveryKeyFormatted);
             } catch (err) {
               new Notice(err instanceof Error ? err.message : 'Erro ao criar cofre.');
@@ -289,9 +330,22 @@ export class VaultsModal extends Modal {
                     );
 
               const keyring = await VaultKeyring.fromRawVmk(vault.id, rawVmk);
+              let decryptedName: string | undefined;
+              try {
+                decryptedName = await keyring.decryptVaultName(
+                  deserializeBytesBase64(vault.encryptedNameBase64),
+                );
+              } catch {
+                decryptedName = undefined;
+              }
+
               await this.plugin.authService.linkCurrentDeviceToVault(vault.id);
-              await this.plugin.activateVaultSync(vault.id, keyring);
-              new Notice('Cofre desbloqueado e vinculado!');
+              await this.plugin.activateVaultSync(vault.id, keyring, decryptedName);
+              new Notice(
+                decryptedName
+                  ? `Cofre "${decryptedName}" desbloqueado e vinculado!`
+                  : 'Cofre desbloqueado e vinculado!',
+              );
               this.close();
               await this.launchInitialSync();
             } catch (err) {
