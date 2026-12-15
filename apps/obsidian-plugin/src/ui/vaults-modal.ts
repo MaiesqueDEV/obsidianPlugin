@@ -62,7 +62,7 @@ export class VaultsModal extends Modal {
       };
     }
 
-    contentEl.createEl('h3', { text: 'Espaços existentes na sua conta' });
+    contentEl.createEl('h3', { text: 'Cofres existentes com essa conta' });
     const loading = contentEl.createDiv({ text: 'Carregando cofres...' });
 
     let vaults: RemoteVaultInfo[] = [];
@@ -103,7 +103,7 @@ export class VaultsModal extends Modal {
           }
           // Preenche automaticamente o rótulo no servidor para cofres criados antes da v0.2.1
           if (displayName && !vault.displayName) {
-            void this.plugin.authService.updateVault(vault.id, { displayName }).catch(() => {});
+            void this.plugin.authService.updateVault(vault.id, { displayName }).catch(() => { });
           }
         } catch {
           displayName = null;
@@ -338,18 +338,18 @@ export class VaultsModal extends Modal {
               const rawVmk =
                 mode === 'passphrase'
                   ? await unwrapVaultMasterKey(
-                      vault.id,
-                      deserializeBytesBase64(vault.wrappedVmkBase64),
-                      salt,
-                      vault.kdfParams,
-                      secret,
-                    )
+                    vault.id,
+                    deserializeBytesBase64(vault.wrappedVmkBase64),
+                    salt,
+                    vault.kdfParams,
+                    secret,
+                  )
                   : await unwrapVaultMasterKeyWithRecoveryKey(
-                      vault.id,
-                      deserializeBytesBase64(vault.recoveryWrappedVmkBase64 ?? ''),
-                      salt,
-                      secret,
-                    );
+                    vault.id,
+                    deserializeBytesBase64(vault.recoveryWrappedVmkBase64 ?? ''),
+                    salt,
+                    secret,
+                  );
 
               const keyring = await VaultKeyring.fromRawVmk(vault.id, rawVmk);
               let decryptedName: string | undefined;
@@ -364,7 +364,7 @@ export class VaultsModal extends Modal {
               if (decryptedName && !vault.displayName) {
                 void this.plugin.authService
                   .updateVault(vault.id, { displayName: decryptedName })
-                  .catch(() => {});
+                  .catch(() => { });
               }
 
               await this.plugin.authService.linkCurrentDeviceToVault(vault.id);
