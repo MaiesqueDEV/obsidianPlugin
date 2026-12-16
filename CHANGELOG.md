@@ -2,6 +2,12 @@
 
 Todas as mudanças notáveis do projeto **VaultBridge** serão documentadas neste arquivo.
 
+## [0.2.3] - 2026-12-16
+
+### Adicionado
+- **Botão "Excluir da nuvem"** na tela **Gerenciar Cofres** (com confirmação explícita, apagando o cofre do servidor sem tocar nas notas locais do dispositivo).
+- **Botão "Excluir do histórico"** em dispositivos revogados (`DELETE /api/v1/devices/:deviceId?permanent=true`) para limpar permanentemente dispositivos antigos que você não quer mais ver nem no histórico.
+
 ## [0.2.2] - 2026-12-15
 
 ### Melhorado

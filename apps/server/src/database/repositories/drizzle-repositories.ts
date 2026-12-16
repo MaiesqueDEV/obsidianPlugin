@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
 import type { ChunkManifestEntry, EntryType, Platform } from '@vaultbridge/shared';
 import type { Database } from '../client.js';
 import {
@@ -230,6 +230,20 @@ export function createDrizzleRepositories(db: Database): ServerRepositories {
           .where(and(eq(devices.id, deviceId), eq(devices.userId, userId), isNull(devices.revokedAt)))
           .returning();
         return row ? mapDevice(row) : null;
+      },
+
+      async deleteRevokedForUser(deviceId, userId) {
+        const rows = await db
+          .delete(devices)
+          .where(
+            and(
+              eq(devices.id, deviceId),
+              eq(devices.userId, userId),
+              isNotNull(devices.revokedAt),
+            ),
+          )
+          .returning({ id: devices.id });
+        return rows.length === 1;
       },
     },
 

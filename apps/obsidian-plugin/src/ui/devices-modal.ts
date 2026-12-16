@@ -69,6 +69,25 @@ export class DevicesModal extends Modal {
             }
           }),
       );
+    } else {
+      new Setting(card).addButton((btn) =>
+        btn
+          .setButtonText('Excluir do histórico')
+          .setWarning()
+          .onClick(async () => {
+            btn.setDisabled(true);
+            try {
+              await this.plugin.authService.deleteRevokedDevice(dev.id);
+              new Notice(`Dispositivo "${dev.name}" removido permanentemente do histórico.`);
+              await this.render();
+            } catch (err) {
+              new Notice(
+                err instanceof Error ? err.message : 'Erro ao excluir dispositivo do histórico.',
+              );
+              btn.setDisabled(false);
+            }
+          }),
+      );
     }
   }
 

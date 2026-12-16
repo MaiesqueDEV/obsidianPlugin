@@ -180,6 +180,7 @@ export interface ServerRepositories {
     touch(deviceId: string, update?: { name?: string; appVersion?: string }): Promise<DeviceRecord | null>;
     renameForUser(deviceId: string, userId: string, name: string): Promise<DeviceRecord | null>;
     revokeForUser(deviceId: string, userId: string): Promise<DeviceRecord | null>;
+    deleteRevokedForUser(deviceId: string, userId: string): Promise<boolean>;
   };
 
   refreshTokens: {

@@ -76,11 +76,40 @@ export async function registerDeviceRoutes(
   app.delete('/api/v1/devices/:deviceId', { preHandler: deps.requireAuth }, async (request, reply) => {
     const auth = request.auth!;
     const params = request.params as { deviceId?: string };
+    const query = (request.query ?? {}) as { permanent?: string };
     const idCheck = uuidSchema.safeParse(params.deviceId);
     if (!idCheck.success) {
       return reply.status(400).send({
         error: { code: ERROR_CODES.INVALID_INPUT, message: 'ID de dispositivo inválido.' },
       });
+    }
+
+    if (query.permanent === 'true') {
+      if (idCheck.data === auth.deviceId) {
+        return reply.status(400).send({
+          error: {
+            code: ERROR_CODES.INVALID_INPUT,
+            message: 'Revogue o dispositivo antes de removê-lo do histórico.',
+          },
+        });
+      }
+      const deleted = await deps.repos.devices.deleteRevokedForUser(idCheck.data, auth.userId);
+      if (!deleted) {
+        return reply.status(404).send({
+          error: {
+            code: ERROR_CODES.NOT_FOUND,
+            message: 'Dispositivo revogado não encontrado no histórico.',
+          },
+        });
+      }
+      await deps.repos.auditLogs.record({
+        userId: auth.userId,
+        deviceId: auth.deviceId,
+        eventType: 'device_purged',
+        ipAddress: request.ip,
+        metadata: { targetDeviceId: idCheck.data },
+      });
+      return reply.status(204).send();
     }
 
     const revoked = await deps.repos.devices.revokeForUser(idCheck.data, auth.userId);

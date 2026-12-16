@@ -193,6 +193,10 @@ export class AuthService {
     await this.http.requestJson('DELETE', `/api/v1/devices/${deviceId}`);
   }
 
+  async deleteRevokedDevice(deviceId: string): Promise<void> {
+    await this.http.requestJson('DELETE', `/api/v1/devices/${deviceId}?permanent=true`);
+  }
+
   async listVaults(): Promise<RemoteVaultInfo[]> {
     const res = await this.http.requestJson<{ vaults: RemoteVaultInfo[] }>('GET', '/api/v1/vaults');
     return res.vaults;
@@ -212,6 +216,10 @@ export class AuthService {
       { body: payload },
     );
     return res.vault;
+  }
+
+  async deleteVault(vaultId: string): Promise<void> {
+    await this.http.requestJson('DELETE', `/api/v1/vaults/${vaultId}`);
   }
 
   async getVault(vaultId: string): Promise<{ vault: RemoteVaultInfo; devices: Array<Record<string, unknown>> }> {

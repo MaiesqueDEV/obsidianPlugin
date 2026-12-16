@@ -156,20 +156,59 @@ export class VaultsModal extends Modal {
           ? 'Desbloquear cofre'
           : 'Conectar a este cofre';
 
-      new Setting(card).addButton((btn) =>
+      new Setting(card)
+        .addButton((btn) =>
+          btn
+            .setButtonText(buttonText)
+            .setCta()
+            .onClick(async () => {
+              if (isUnlocked) {
+                this.close();
+                await this.launchInitialSync();
+                return;
+              }
+              this.renderUnlockVaultForm(vault);
+            }),
+        )
+        .addButton((btn) =>
+          btn
+            .setButtonText('Excluir da nuvem')
+            .setWarning()
+            .onClick(() => this.renderConfirmDeleteVault(vault, displayName!)),
+        );
+    }
+  }
+
+  private renderConfirmDeleteVault(vault: RemoteVaultInfo, displayName: string): void {
+    const { contentEl } = this;
+    contentEl.empty();
+    contentEl.createEl('h2', { text: 'Excluir Cofre da Nuvem' });
+    contentEl.createDiv({
+      cls: 'vaultbridge-error-box',
+      text: `Tem certeza que deseja excluir "${displayName}" do servidor? Ele deixará de sincronizar em todos os dispositivos. Suas notas salvas localmente no computador ou celular NÃO serão apagadas.`,
+    });
+
+    new Setting(contentEl)
+      .addButton((b) => b.setButtonText('Cancelar').onClick(() => void this.renderList()))
+      .addButton((btn) =>
         btn
-          .setButtonText(buttonText)
-          .setCta()
+          .setButtonText('Sim, excluir da nuvem')
+          .setWarning()
           .onClick(async () => {
-            if (isUnlocked) {
-              this.close();
-              await this.launchInitialSync();
-              return;
+            btn.setDisabled(true);
+            try {
+              await this.plugin.authService.deleteVault(vault.id);
+              if (this.plugin.settings.linkedVaultId === vault.id) {
+                await this.plugin.unlinkCurrentVault();
+              }
+              new Notice(`Cofre "${displayName}" excluído do servidor.`);
+              await this.renderList();
+            } catch (err) {
+              new Notice(err instanceof Error ? err.message : 'Erro ao excluir cofre.');
+              btn.setDisabled(false);
             }
-            this.renderUnlockVaultForm(vault);
           }),
       );
-    }
   }
 
   private renderCreateVaultForm(): void {

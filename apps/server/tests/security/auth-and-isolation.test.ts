@@ -294,6 +294,21 @@ describe('Segurança — Autenticação, Rotação de Tokens, Revogação e Isol
     expect(pcAfter.statusCode).toBe(200);
     expect(pcAfter.json().devices).toHaveLength(2);
 
+    // PC pode remover permanentemente o Celular Android já revogado do histórico
+    const purgeRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/devices/${phoneSession.device.id}?permanent=true`,
+      headers: { authorization: `Bearer ${pcSession.accessToken}` },
+    });
+    expect(purgeRes.statusCode).toBe(204);
+
+    const pcAfterPurge = await app.inject({
+      method: 'GET',
+      url: '/api/v1/devices',
+      headers: { authorization: `Bearer ${pcSession.accessToken}` },
+    });
+    expect(pcAfterPurge.json().devices).toHaveLength(1);
+
     await app.close();
   });
 

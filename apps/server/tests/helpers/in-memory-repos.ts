@@ -146,6 +146,12 @@ export function createInMemoryRepositories(): {
         d.revokedAt = new Date();
         return d;
       },
+      async deleteRevokedForUser(deviceId, userId) {
+        const d = devices.get(deviceId);
+        if (!d || d.userId !== userId || d.revokedAt === null) return false;
+        devices.delete(deviceId);
+        return true;
+      },
     },
 
     refreshTokens: {
