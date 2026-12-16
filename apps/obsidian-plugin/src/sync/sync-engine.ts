@@ -106,6 +106,7 @@ export class SyncEngine {
   readonly echoSuppression: EchoSuppressionRegistry;
   private readonly chunkSizeBytes: number;
   private syncInFlight: Promise<void> | null = null;
+  private resyncRequested = false;
   private metrics: SyncMetricsSnapshot = {
     status: 'offline',
     connectedWs: false,
@@ -296,6 +297,14 @@ export class SyncEngine {
         : null;
 
     if (!existingEntry) {
+      if (oldVal.valid && oldVal.normalized) {
+        const ops = await this.getPendingOps();
+        for (const op of ops) {
+          if (op.entryType !== 'folder' && op.path === oldVal.normalized) {
+            await this.deps.store.delete('op_queue', op.fileId);
+          }
+        }
+      }
       await this.enqueueLocalUpsert(newVal.normalized);
       return;
     }
@@ -424,6 +433,14 @@ export class SyncEngine {
         : undefined;
 
     if (!existingEntry) {
+      if (oldVal.valid && oldVal.normalized) {
+        const ops = await this.getPendingOps();
+        for (const op of ops) {
+          if (op.entryType === 'folder' && op.path === oldVal.normalized) {
+            await this.deps.store.delete('op_queue', op.fileId);
+          }
+        }
+      }
       await this.enqueueLocalFolderCreate(newVal.normalized);
       return;
     }
@@ -711,10 +728,18 @@ export class SyncEngine {
    */
   async syncNow(): Promise<void> {
     if (this.syncInFlight) {
+      this.resyncRequested = true;
       return this.syncInFlight;
     }
 
-    this.syncInFlight = this.runSyncCycle().finally(() => {
+    const executeLoop = async (): Promise<void> => {
+      do {
+        this.resyncRequested = false;
+        await this.runSyncCycle();
+      } while (this.resyncRequested);
+    };
+
+    this.syncInFlight = executeLoop().finally(() => {
       this.syncInFlight = null;
     });
     return this.syncInFlight;
@@ -903,10 +928,17 @@ export class SyncEngine {
       const candidatePath = existing?.path ?? metadata.path;
 
       if (remote.isDeleted) {
-        this.echoSuppression.suppress(candidatePath);
-        const removedNow = await this.deps.fs.deleteFolderIfEmpty(candidatePath);
-        if (!removedNow && pendingFolderRemovals) {
-          pendingFolderRemovals.add(candidatePath);
+        const pathsToRemove =
+          existing?.path && existing.path !== metadata.path
+            ? [existing.path, metadata.path]
+            : [candidatePath];
+
+        for (const targetPath of pathsToRemove) {
+          this.echoSuppression.suppress(targetPath);
+          const removedNow = await this.deps.fs.deleteFolderIfEmpty(targetPath);
+          if (!removedNow && pendingFolderRemovals) {
+            pendingFolderRemovals.add(targetPath);
+          }
         }
         await this.deps.store.delete('op_queue', remote.fileId);
         await this.saveEntry({
@@ -1152,7 +1184,13 @@ export class SyncEngine {
         } else {
           await this.pushUpsertOrRenameOp(op);
         }
-        await this.deps.store.delete('op_queue', op.fileId);
+        // Só remove da fila se não houve uma nova operação (ex: delete/edit enquanto o POST estava em voo)
+        const latestQueued = await this.deps.store.get<PendingSyncOperation>('op_queue', op.fileId);
+        if (!latestQueued || latestQueued.idempotencyKey === op.idempotencyKey) {
+          await this.deps.store.delete('op_queue', op.fileId);
+        } else {
+          this.resyncRequested = true;
+        }
         pushed++;
       } catch (err) {
         if (
@@ -1232,6 +1270,12 @@ export class SyncEngine {
         await this.setCursorSeq(commitRes.seq);
       }
       this.metrics.uploadedCount++;
+
+      // Se a pasta foi apagada localmente enquanto o POST estava em voo, enfileira a exclusão imediatamente
+      if (!(await this.deps.fs.exists(op.path))) {
+        await this.enqueueLocalFolderDelete(op.path);
+        this.resyncRequested = true;
+      }
       return;
     }
 
@@ -1375,16 +1419,36 @@ export class SyncEngine {
       revision: baseRevision + 1,
     });
 
-    const res = await this.deps.http.requestJson<{
-      revision: number;
-      seq: number;
-    }>('DELETE', `/api/v1/vaults/${this.deps.config.vaultId}/files/${op.fileId}`, {
-      body: {
-        expectedBaseRevision: baseRevision,
-        idempotencyKey: op.idempotencyKey,
-        encryptedMetadataBase64: serializeBytesBase64(encryptedMeta),
-      },
-    });
+    const deleteBody = {
+      expectedBaseRevision: baseRevision,
+      idempotencyKey: op.idempotencyKey,
+      encryptedMetadataBase64: serializeBytesBase64(encryptedMeta),
+    };
+
+    let res: { revision: number; seq: number };
+    try {
+      res = await this.deps.http.requestJson<{
+        revision: number;
+        seq: number;
+      }>('DELETE', `/api/v1/vaults/${this.deps.config.vaultId}/files/${op.fileId}`, {
+        body: deleteBody,
+      });
+    } catch (err) {
+      // Alguns stacks HTTP móveis / proxies descartam o body em requisições DELETE (retornando 400/405/0).
+      // Nesse caso, tenta automaticamente a rota compatível `POST .../delete`.
+      const shouldFallbackToPost =
+        err instanceof ApiClientError &&
+        (err.status === 400 || err.status === 405 || err.status === 0);
+      if (!shouldFallbackToPost) {
+        throw err;
+      }
+      res = await this.deps.http.requestJson<{
+        revision: number;
+        seq: number;
+      }>('POST', `/api/v1/vaults/${this.deps.config.vaultId}/files/${op.fileId}/delete`, {
+        body: deleteBody,
+      });
+    }
 
     await this.saveEntry({
       fileId: op.fileId,

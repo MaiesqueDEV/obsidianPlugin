@@ -2,6 +2,13 @@
 
 Todas as mudanças notáveis do projeto **VaultBridge** serão documentadas neste arquivo.
 
+## [0.2.6] - 2026-12-16
+
+### Corrigido
+- **Exclusão de pastas criadas no celular (Android → Windows):** `ObsidianVaultFsAdapter.deleteFolderIfEmpty` agora usa `vault.delete(folder, true)` / `rmdir(path, true)` (após confirmar que não há arquivos reais do usuário nem subpastas, ignorando arquivos ocultos de SO como `desktop.ini`, `Thumbs.db` e `.DS_Store`) e fallback `vault.trash(folder, false)` para contornar bloqueios de diretório no Windows.
+- **Compatibilidade HTTP mobile na exclusão:** adicionada rota equivalente `POST /api/v1/vaults/:vaultId/files/:fileId/delete` no servidor com fallback automático no plugin caso o stack HTTP mobile/proxy descarte o corpo em requisições `DELETE`.
+- **Concorrência na fila de sincronização:** `SyncEngine` agora re-executa automaticamente quando um novo evento chega durante um ciclo em voo (`resyncRequested`), preserva novas operações enfileiradas enquanto um envio anterior ainda está em andamento (verificação por `idempotencyKey`) e limpa operações pendentes de pastas temporárias (`Sem título`) ao renomear rapidamente.
+
 ## [0.2.5] - 2026-12-16
 
 ### Corrigido

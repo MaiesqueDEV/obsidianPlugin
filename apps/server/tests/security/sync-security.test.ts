@@ -481,4 +481,99 @@ describe('Servidor — Sincronização E2EE, Segurança de Blobs, Replay, CAS, C
     expect(logged).not.toContain('refresh-token-muito-secreto');
     expect(logged).not.toContain('chave-embrulhada');
   });
+
+  it('suporta criação de pasta (entryType=folder) e exclusão via rota compatível POST /files/:fileId/delete', async () => {
+    const config = makeConfig();
+    const { repos } = createInMemoryRepositories();
+    const storage = new LocalFsBlobStorageAdapter(tempStorageDir);
+    const app = await buildApp({
+      config,
+      storage,
+      checkDbHealth: async () => true,
+      repos,
+    });
+
+    const user = (
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/register',
+        payload: {
+          email: 'folders@example.com',
+          password: 'FoldersStrongPassword123!',
+          deviceName: 'Celular',
+          platform: 'android',
+        },
+      })
+    ).json();
+
+    const vaultId = randomUUID();
+    const bundle = await createVaultKeyBundle(vaultId, 'Senha-Pasta-123!', FAST_KDF);
+    const keyring = await VaultKeyring.fromRawVmk(vaultId, new Uint8Array(bundle.vmkRaw));
+
+    const encVaultName = await keyring.encryptVaultName('Cofre Pastas');
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/vaults',
+      headers: { authorization: `Bearer ${user.accessToken}` },
+      payload: {
+        vaultId,
+        displayName: 'Cofre Pastas',
+        encryptedNameBase64: serializeBytesBase64(encVaultName),
+        vaultSaltBase64: serializeBytesBase64(bundle.vaultSalt),
+        kdfParams: bundle.kdfParams,
+        wrappedVmkBase64: serializeBytesBase64(bundle.wrappedVmk),
+      },
+    });
+
+    const folderId = randomUUID();
+    const pathHmacHex = bytesToHex(await keyring.computePathHmac('Só um teste'));
+    const createMeta = await keyring.encryptMetadata(
+      { path: 'Só um teste', entryType: 'folder', plaintextHash: '', originalSize: 0, mtimeMs: 0, ctimeMs: 0 },
+      { vaultId, fileId: folderId, revision: 1 },
+    );
+
+    const createRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/vaults/${vaultId}/files/${folderId}/commit`,
+      headers: { authorization: `Bearer ${user.accessToken}` },
+      payload: {
+        expectedBaseRevision: 0,
+        idempotencyKey: randomUUID(),
+        entryType: 'folder',
+        pathHmacHex,
+        encryptedMetadataBase64: serializeBytesBase64(createMeta),
+      },
+    });
+    expect(createRes.statusCode).toBe(200);
+
+    const delMeta = await keyring.encryptMetadata(
+      { path: 'Só um teste', entryType: 'folder', plaintextHash: '', originalSize: 0, mtimeMs: 0, ctimeMs: 0 },
+      { vaultId, fileId: folderId, revision: 2 },
+    );
+    const postDelRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/vaults/${vaultId}/files/${folderId}/delete`,
+      headers: { authorization: `Bearer ${user.accessToken}` },
+      payload: {
+        expectedBaseRevision: 1,
+        idempotencyKey: randomUUID(),
+        encryptedMetadataBase64: serializeBytesBase64(delMeta),
+      },
+    });
+    expect(postDelRes.statusCode).toBe(200);
+    expect(postDelRes.json().isDeleted).toBe(true);
+    expect(postDelRes.json().revision).toBe(2);
+
+    const changesRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/vaults/${vaultId}/changes?sinceSeq=0`,
+      headers: { authorization: `Bearer ${user.accessToken}` },
+    });
+    expect(changesRes.statusCode).toBe(200);
+    const lastChange = changesRes.json().changes.at(-1);
+    expect(lastChange.entryType).toBe('folder');
+    expect(lastChange.isDeleted).toBe(true);
+
+    await app.close();
+  });
 });

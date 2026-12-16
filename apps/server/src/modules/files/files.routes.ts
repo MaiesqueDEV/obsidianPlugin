@@ -1,5 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
+import type {
+  FastifyInstance,
+  FastifyReply,
+  FastifyRequest,
+  preHandlerHookHandler,
+} from 'fastify';
 import {
   commitFileRequestSchema,
   deleteFileRequestSchema,
@@ -362,92 +367,101 @@ export async function registerFileRoutes(
     },
   );
 
+  const handleDeleteFile = async (request: FastifyRequest, reply: FastifyReply) => {
+    const auth = request.auth!;
+    const params = request.params as { vaultId?: string; fileId?: string };
+    const vaultIdCheck = uuidSchema.safeParse(params.vaultId);
+    const fileIdCheck = uuidSchema.safeParse(params.fileId);
+    if (!vaultIdCheck.success || !fileIdCheck.success) {
+      return reply.status(400).send({
+        error: { code: ERROR_CODES.INVALID_INPUT, message: 'Identificadores inválidos.' },
+      });
+    }
+
+    const bodyCheck = deleteFileRequestSchema.safeParse(request.body);
+    if (!bodyCheck.success) {
+      return reply.status(400).send({
+        error: { code: ERROR_CODES.INVALID_INPUT, message: 'Dados de exclusão inválidos.' },
+      });
+    }
+
+    const vault = await deps.repos.vaults.findByIdForOwner(vaultIdCheck.data, auth.userId);
+    if (!vault) {
+      return reply.status(404).send({
+        error: { code: ERROR_CODES.NOT_FOUND, message: 'Cofre não encontrado.' },
+      });
+    }
+
+    const existingFile = await deps.repos.sync.findFile(vault.id, fileIdCheck.data);
+    if (!existingFile) {
+      return reply.status(404).send({
+        error: { code: ERROR_CODES.NOT_FOUND, message: 'Arquivo não encontrado.' },
+      });
+    }
+
+    const retentionUntil = new Date(
+      Date.now() + vault.retentionDays * 24 * 60 * 60 * 1000,
+    );
+
+    const commitRes = await deps.repos.sync.commitFileRevision({
+      vaultId: vault.id,
+      fileId: fileIdCheck.data,
+      deviceId: auth.deviceId,
+      entryType: existingFile.entryType,
+      expectedBaseRevision: bodyCheck.data.expectedBaseRevision,
+      idempotencyKey: bodyCheck.data.idempotencyKey,
+      pathHmac: existingFile.pathHmac,
+      encryptedMetadata: Buffer.from(bodyCheck.data.encryptedMetadataBase64, 'base64'),
+      chunks: [],
+      isDeleted: true,
+      retentionUntil,
+    });
+
+    if (commitRes.status === 'revision_conflict') {
+      return reply.status(409).send({
+        error: {
+          code: ERROR_CODES.CONFLICT,
+          message: 'Arquivo foi modificado remotamente antes da exclusão.',
+          details: {
+            currentRevision: commitRes.currentRevision,
+            currentSeq: commitRes.currentSeq,
+          },
+        },
+      });
+    }
+
+    if (commitRes.status === 'path_conflict') {
+      return reply.status(409).send({
+        error: { code: ERROR_CODES.CONFLICT, message: 'Conflito ao registrar exclusão.' },
+      });
+    }
+
+    await deps.repos.sync.updateDeviceSyncCursor(vault.id, auth.deviceId, commitRes.revision.seq);
+
+    if (commitRes.status === 'committed') {
+      deps.wsHub?.broadcastVaultChanged(vault.id, commitRes.revision.seq, auth.deviceId);
+    }
+
+    return reply.status(200).send({
+      fileId: commitRes.revision.fileId,
+      revision: commitRes.revision.revision,
+      seq: commitRes.revision.seq,
+      isDeleted: true,
+      retentionUntil: retentionUntil.toISOString(),
+    });
+  };
+
   app.delete(
     '/api/v1/vaults/:vaultId/files/:fileId',
     { preHandler: deps.requireAuth },
-    async (request, reply) => {
-      const auth = request.auth!;
-      const params = request.params as { vaultId?: string; fileId?: string };
-      const vaultIdCheck = uuidSchema.safeParse(params.vaultId);
-      const fileIdCheck = uuidSchema.safeParse(params.fileId);
-      if (!vaultIdCheck.success || !fileIdCheck.success) {
-        return reply.status(400).send({
-          error: { code: ERROR_CODES.INVALID_INPUT, message: 'Identificadores inválidos.' },
-        });
-      }
+    handleDeleteFile,
+  );
 
-      const bodyCheck = deleteFileRequestSchema.safeParse(request.body);
-      if (!bodyCheck.success) {
-        return reply.status(400).send({
-          error: { code: ERROR_CODES.INVALID_INPUT, message: 'Dados de exclusão inválidos.' },
-        });
-      }
-
-      const vault = await deps.repos.vaults.findByIdForOwner(vaultIdCheck.data, auth.userId);
-      if (!vault) {
-        return reply.status(404).send({
-          error: { code: ERROR_CODES.NOT_FOUND, message: 'Cofre não encontrado.' },
-        });
-      }
-
-      const existingFile = await deps.repos.sync.findFile(vault.id, fileIdCheck.data);
-      if (!existingFile) {
-        return reply.status(404).send({
-          error: { code: ERROR_CODES.NOT_FOUND, message: 'Arquivo não encontrado.' },
-        });
-      }
-
-      const retentionUntil = new Date(
-        Date.now() + vault.retentionDays * 24 * 60 * 60 * 1000,
-      );
-
-      const commitRes = await deps.repos.sync.commitFileRevision({
-        vaultId: vault.id,
-        fileId: fileIdCheck.data,
-        deviceId: auth.deviceId,
-        entryType: existingFile.entryType,
-        expectedBaseRevision: bodyCheck.data.expectedBaseRevision,
-        idempotencyKey: bodyCheck.data.idempotencyKey,
-        pathHmac: existingFile.pathHmac,
-        encryptedMetadata: Buffer.from(bodyCheck.data.encryptedMetadataBase64, 'base64'),
-        chunks: [],
-        isDeleted: true,
-        retentionUntil,
-      });
-
-      if (commitRes.status === 'revision_conflict') {
-        return reply.status(409).send({
-          error: {
-            code: ERROR_CODES.CONFLICT,
-            message: 'Arquivo foi modificado remotamente antes da exclusão.',
-            details: {
-              currentRevision: commitRes.currentRevision,
-              currentSeq: commitRes.currentSeq,
-            },
-          },
-        });
-      }
-
-      if (commitRes.status === 'path_conflict') {
-        return reply.status(409).send({
-          error: { code: ERROR_CODES.CONFLICT, message: 'Conflito ao registrar exclusão.' },
-        });
-      }
-
-      await deps.repos.sync.updateDeviceSyncCursor(vault.id, auth.deviceId, commitRes.revision.seq);
-
-      if (commitRes.status === 'committed') {
-        deps.wsHub?.broadcastVaultChanged(vault.id, commitRes.revision.seq, auth.deviceId);
-      }
-
-      return reply.status(200).send({
-        fileId: commitRes.revision.fileId,
-        revision: commitRes.revision.revision,
-        seq: commitRes.revision.seq,
-        isDeleted: true,
-        retentionUntil: retentionUntil.toISOString(),
-      });
-    },
+  // Rota equivalente via POST para máxima compatibilidade com stacks HTTP móveis / proxies que descartam body em DELETE
+  app.post(
+    '/api/v1/vaults/:vaultId/files/:fileId/delete',
+    { preHandler: deps.requireAuth },
+    handleDeleteFile,
   );
 
   app.get(

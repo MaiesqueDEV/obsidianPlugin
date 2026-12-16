@@ -1,6 +1,13 @@
-import { TFile, TFolder, type App } from 'obsidian';
+import { normalizePath, TFile, TFolder, type App } from 'obsidian';
 import { DEFAULT_CONFIG_SYNC, type ObsidianConfigSyncOptions } from '../settings/types.js';
 import { shouldIgnoreVaultPath } from './ignore-matcher.js';
+
+const IGNORABLE_OS_FOLDER_FILES = new Set(['desktop.ini', 'thumbs.db', '.ds_store']);
+
+function isIgnorableOsFile(filePath: string): boolean {
+  const base = filePath.split('/').pop()?.toLowerCase() ?? '';
+  return IGNORABLE_OS_FOLDER_FILES.has(base);
+}
 
 export interface VaultFileInfo {
   path: string;
@@ -204,47 +211,81 @@ export class ObsidianVaultFsAdapter implements VaultFsAdapter {
   }
 
   async deleteFolderIfEmpty(path: string): Promise<boolean> {
-    if (!(await this.app.vault.adapter.exists(path))) {
+    const norm = normalizePath(path);
+    if (!(await this.app.vault.adapter.exists(norm))) {
       return true;
     }
-    const st = await this.app.vault.adapter.stat(path);
+    const st = await this.app.vault.adapter.stat(norm);
     if (!st || st.type !== 'folder') {
       return false;
     }
-    const listed = await this.app.vault.adapter.list(path);
-    if (listed.files.length > 0 || listed.folders.length > 0) {
+    const listed = await this.app.vault.adapter.list(norm);
+    const realFiles = listed.files.filter((f) => !isIgnorableOsFile(f));
+    if (realFiles.length > 0 || listed.folders.length > 0) {
       return false;
     }
 
-    const attemptRemove = async (): Promise<void> => {
-      const abstract = this.app.vault.getAbstractFileByPath(path);
-      if (abstract instanceof TFolder) {
-        await this.app.vault.delete(abstract, false);
-        return;
-      }
-      await this.app.vault.adapter.rmdir(path, false);
+    const existsStill = async (): Promise<boolean> => this.app.vault.adapter.exists(norm);
+    const getFolder = (): TFolder | null => {
+      const abstract = this.app.vault.getAbstractFileByPath(norm);
+      return abstract instanceof TFolder ? abstract : null;
     };
 
+    // 1. Tenta API oficial do Obsidian com force=true (já validamos acima que não há arquivos reais nem subpastas).
+    // No Windows, `force=false` falha se houver arquivos ocultos de SO (desktop.ini) ou handle do watcher.
+    let lastErr: unknown = null;
     try {
-      await attemptRemove();
-      return true;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      if (!(await this.app.vault.adapter.exists(path))) {
+      const folder = getFolder();
+      if (folder) {
+        await this.app.vault.delete(folder, true);
+      } else {
+        await this.app.vault.adapter.rmdir(norm, true);
+      }
+      if (!(await existsStill())) {
         return true;
       }
-      try {
-        await attemptRemove();
+    } catch (err) {
+      lastErr = err;
+    }
+
+    // 2. Retry após breve pausa (no Windows, antivírus/indexador/chokidar podem segurar o handle brevemente)
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    if (!(await existsStill())) {
+      return true;
+    }
+
+    try {
+      await this.app.vault.adapter.rmdir(norm, true);
+      if (!(await existsStill())) {
         return true;
-      } catch {
-        try {
-          await this.app.vault.adapter.rmdir(path, false);
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+
+    // 3. Fallback final para Windows: mover para a lixeira local do Obsidian (.trash)
+    // (rename/move frequentemente funciona no Windows mesmo quando rmdir retorna EPERM/EBUSY)
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    if (!(await existsStill())) {
+      return true;
+    }
+
+    try {
+      const folder = getFolder();
+      if (folder) {
+        await this.app.vault.trash(folder, false);
+        if (!(await existsStill())) {
           return true;
-        } catch {
-          return false;
         }
       }
+    } catch (err) {
+      lastErr = err;
     }
+
+    if (lastErr) {
+      console.warn('[VaultSINC] Não foi possível remover pasta vazia localmente:', lastErr);
+    }
+    return !(await existsStill());
   }
 
   async renameFolder(oldPath: string, newPath: string): Promise<void> {

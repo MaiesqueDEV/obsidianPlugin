@@ -3,6 +3,10 @@
  * Em produção, o esbuild mantém `obsidian` como módulo externo provido pelo runtime real do Obsidian.
  */
 
+export function normalizePath(path: string): string {
+  return path.replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\/|\/$/g, '');
+}
+
 export async function requestUrl(): Promise<never> {
   throw new Error('Obsidian requestUrl não disponível fora do runtime Obsidian; injete HttpTransport nos testes.');
 }

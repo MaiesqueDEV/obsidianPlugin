@@ -14,10 +14,11 @@ import {
   type HttpResponse,
   type HttpTransport,
 } from '../src/network/http-client.js';
+import { TFolder, type App } from 'obsidian';
 import { InMemoryKeyValueStore } from '../src/storage/kv-store.js';
 import { shouldIgnoreVaultPath } from '../src/sync/ignore-matcher.js';
 import { SyncEngine } from '../src/sync/sync-engine.js';
-import { InMemoryVaultFsAdapter } from '../src/sync/vault-fs-adapter.js';
+import { InMemoryVaultFsAdapter, ObsidianVaultFsAdapter } from '../src/sync/vault-fs-adapter.js';
 
 const FAST_KDF = {
   algorithm: 'argon2id' as const,
@@ -185,10 +186,20 @@ class InMemorySyncProtocolServer {
           return jsonResp(200, { fileId, revision: nextRev, seq: this.seq, chunks });
         }
 
-        // DELETE /files/:fileId
-        const delMatch = p.match(/\/files\/([^/]+)$/);
-        if (opts.method === 'DELETE' && delMatch) {
+        // DELETE /files/:fileId ou POST /files/:fileId/delete
+        const delMatch =
+          opts.method === 'DELETE'
+            ? p.match(/\/files\/([^/]+)$/)
+            : opts.method === 'POST'
+              ? p.match(/\/files\/([^/]+)\/delete$/)
+              : null;
+        if (delMatch) {
           const fileId = delMatch[1]!;
+          if (!opts.body) {
+            return jsonResp(400, {
+              error: { code: 'INVALID_INPUT', message: 'Dados de exclusão inválidos.' },
+            });
+          }
           const body = JSON.parse(opts.body as string) as {
             expectedBaseRevision: number;
             encryptedMetadataBase64: string;
@@ -603,5 +614,140 @@ describe('Plugin Obsidian — Sincronização Bidirecional E2E (Windows ↔ Andr
     await android.engine.syncNow();
     expect(await android.fs.exists('Ideias-2026/rascunho-local.md')).toBe(true);
     expect(await android.fs.listFolders()).toContain('Ideias-2026');
+  });
+
+  it('sincroniza criação + renomeação + exclusão de pasta iniciada no Android (mesmo quando stack mobile descarta body em DELETE) e remove no Windows', async () => {
+    const server = new InMemorySyncProtocolServer();
+    const vaultId = globalThis.crypto.randomUUID();
+    const bundle = await createVaultKeyBundle(vaultId, 'Senha-Android-Win!', FAST_KDF);
+    const keyringWin = await VaultKeyring.fromRawVmk(vaultId, new Uint8Array(bundle.vmkRaw));
+    const keyringAndroid = await VaultKeyring.fromRawVmk(vaultId, new Uint8Array(bundle.vmkRaw));
+
+    const winFs = new InMemoryVaultFsAdapter();
+    const androidFs = new InMemoryVaultFsAdapter();
+
+    // Simula stack HTTP Android/proxy que descarta body em requisições DELETE (retornando 400),
+    // forçando o fallback automático `POST /files/:fileId/delete`.
+    const rawAndroidTransport = server.createTransport('dev-android');
+    const androidTransport: HttpTransport = {
+      async request(opts) {
+        if (opts.method === 'DELETE') {
+          return rawAndroidTransport.request({ ...opts, body: undefined });
+        }
+        return rawAndroidTransport.request(opts);
+      },
+    };
+
+    const win = new SyncEngine({
+      config: {
+        vaultId,
+        deviceId: 'dev-win',
+        deviceName: 'PC-Windows',
+        maxFileSizeMb: 50,
+        conflictStrategy: 'safe_auto_copy',
+        ignorePatterns: ['.trash/**'],
+      },
+      fs: winFs,
+      store: new InMemoryKeyValueStore(),
+      http: new VaultBridgeHttpClient({
+        getServerUrl: () => 'https://sync.example.com',
+        getAccessToken: () => 'valid-jwt',
+        refreshAccessToken: async () => false,
+        onSessionRevoked: async () => {},
+        transport: server.createTransport('dev-win'),
+      }),
+      keyring: keyringWin,
+    });
+
+    const android = new SyncEngine({
+      config: {
+        vaultId,
+        deviceId: 'dev-android',
+        deviceName: 'Celular-Android',
+        maxFileSizeMb: 50,
+        conflictStrategy: 'safe_auto_copy',
+        ignorePatterns: ['.trash/**'],
+      },
+      fs: androidFs,
+      store: new InMemoryKeyValueStore(),
+      http: new VaultBridgeHttpClient({
+        getServerUrl: () => 'https://sync.example.com',
+        getAccessToken: () => 'valid-jwt',
+        refreshAccessToken: async () => false,
+        onSessionRevoked: async () => {},
+        transport: androidTransport,
+      }),
+      keyring: keyringAndroid,
+    });
+
+    // 1. Android cria pasta padrão "Sem título" e rapidamente renomeia para "Só um teste" antes do primeiro sync
+    await androidFs.createFolder('Sem título');
+    await android.enqueueLocalFolderCreate('Sem título');
+    await androidFs.renameFolder('Sem título', 'Só um teste');
+    await android.enqueueLocalFolderRename('Sem título', 'Só um teste');
+    await android.syncNow();
+
+    // Windows recebe apenas "Só um teste" (sem pasta fantasma "Sem título")
+    await win.syncNow();
+    expect(await winFs.listFolders()).toContain('Só um teste');
+    expect(await winFs.listFolders()).not.toContain('Sem título');
+
+    // 2. Android apaga "Só um teste" (usando fallback POST /delete quando DELETE perde body)
+    await androidFs.deleteFolderIfEmpty('Só um teste');
+    await android.enqueueLocalFolderDelete('Só um teste');
+    await android.syncNow();
+
+    // Windows recebe a exclusão e remove "Só um teste" completamente
+    await win.syncNow();
+    expect(await winFs.listFolders()).not.toContain('Só um teste');
+    expect(win.getMetrics().status).toBe('synced');
+  });
+
+  it('ObsidianVaultFsAdapter.deleteFolderIfEmpty remove pasta no Windows com desktop.ini usando vault.delete(folder, true) e fallback trash', async () => {
+    const existingFolders = new Set<string>(['Só um teste']);
+    const folderFiles = new Map<string, string[]>([['Só um teste', ['Só um teste/desktop.ini']]]);
+    const deletedCalls: Array<{ force: boolean }> = [];
+    const trashedPaths: string[] = [];
+
+    const folderObj = new TFolder();
+    folderObj.path = 'Só um teste';
+    folderObj.name = 'Só um teste';
+
+    const fakeApp = {
+      vault: {
+        getAbstractFileByPath: (p: string) => (existingFolders.has(p) ? folderObj : null),
+        delete: async (abstract: TFolder, force?: boolean) => {
+          deletedCalls.push({ force: Boolean(force) });
+          if (!force) {
+            throw new Error('ENOTEMPTY: directory not empty');
+          }
+          existingFolders.delete(abstract.path);
+          folderFiles.delete(abstract.path);
+        },
+        trash: async (abstract: TFolder) => {
+          trashedPaths.push(abstract.path);
+          existingFolders.delete(abstract.path);
+        },
+        adapter: {
+          exists: async (p: string) => existingFolders.has(p),
+          stat: async (p: string) =>
+            existingFolders.has(p) ? { type: 'folder', size: 0, mtime: 0, ctime: 0 } : null,
+          list: async (p: string) => ({
+            files: folderFiles.get(p) ?? [],
+            folders: [],
+          }),
+          rmdir: async (p: string) => {
+            existingFolders.delete(p);
+          },
+        },
+      },
+    } as unknown as App;
+
+    const adapter = new ObsidianVaultFsAdapter(fakeApp);
+    const removed = await adapter.deleteFolderIfEmpty('Só um teste');
+    expect(removed).toBe(true);
+    expect(existingFolders.has('Só um teste')).toBe(false);
+    expect(deletedCalls).toEqual([{ force: true }]);
+    expect(trashedPaths).toEqual([]);
   });
 });
