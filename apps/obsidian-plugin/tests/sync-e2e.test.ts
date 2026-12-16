@@ -42,6 +42,7 @@ class InMemorySyncProtocolServer {
     string,
     {
       fileId: string;
+      entryType: 'file' | 'folder';
       revision: number;
       seq: number;
       pathHmac: string;
@@ -126,11 +127,13 @@ class InMemorySyncProtocolServer {
           const fileId = commitMatch[1]!;
           const body = JSON.parse(opts.body as string) as {
             expectedBaseRevision: number;
+            entryType?: 'file' | 'folder';
             pathHmacHex: string;
             encryptedMetadataBase64: string;
             uploadSessionId?: string;
             reuseChunkManifest?: ChunkManifestEntry[];
           };
+          const entryType = body.entryType ?? 'file';
 
           const existing = this.files.get(fileId);
           const currentRev = existing?.revision ?? 0;
@@ -156,6 +159,7 @@ class InMemorySyncProtocolServer {
           const now = new Date().toISOString();
           this.files.set(fileId, {
             fileId,
+            entryType,
             revision: nextRev,
             seq: this.seq,
             pathHmac: body.pathHmacHex,
@@ -167,7 +171,7 @@ class InMemorySyncProtocolServer {
           });
           this.revisions.push({
             fileId,
-            entryType: 'file',
+            entryType,
             revision: nextRev,
             seq: this.seq,
             pathHmac: body.pathHmacHex,
@@ -208,7 +212,7 @@ class InMemorySyncProtocolServer {
 
           this.revisions.push({
             fileId,
-            entryType: 'file',
+            entryType: existing.entryType,
             revision: nextRev,
             seq: this.seq,
             pathHmac: existing.pathHmac,
@@ -228,7 +232,7 @@ class InMemorySyncProtocolServer {
             .filter((f) => !f.isDeleted)
             .map((f) => ({
               fileId: f.fileId,
-              entryType: 'file',
+              entryType: f.entryType,
               revision: f.revision,
               seq: f.seq,
               pathHmac: f.pathHmac,
@@ -500,5 +504,104 @@ describe('Plugin Obsidian — Sincronização Bidirecional E2E (Windows ↔ Andr
     expect(bytesToUtf8(await win.fs.readBinary('Notas/Exclusiva-Linux.md'))).toBe(
       'Apenas no Linux',
     );
+  });
+
+  it('sincroniza criação de pastas vazias, renomeação de pastas e exclusão completa de pastas + arquivos sem apagar arquivos locais não-sincronizados', async () => {
+    const server = new InMemorySyncProtocolServer();
+    const vaultId = globalThis.crypto.randomUUID();
+    const bundle = await createVaultKeyBundle(vaultId, 'Senha-Pastas-E2EE!', FAST_KDF);
+    const keyringWin = await VaultKeyring.fromRawVmk(vaultId, new Uint8Array(bundle.vmkRaw));
+    const keyringAndroid = await VaultKeyring.fromRawVmk(vaultId, new Uint8Array(bundle.vmkRaw));
+
+    const makeDev = (deviceId: string, deviceName: string, keyring: VaultKeyring) => {
+      const fs = new InMemoryVaultFsAdapter();
+      const store = new InMemoryKeyValueStore();
+      const http = new VaultBridgeHttpClient({
+        getServerUrl: () => 'https://sync.example.com',
+        getAccessToken: () => 'valid-jwt',
+        refreshAccessToken: async () => false,
+        onSessionRevoked: async () => {},
+        transport: server.createTransport(deviceId),
+      });
+      const engine = new SyncEngine({
+        config: {
+          vaultId,
+          deviceId,
+          deviceName,
+          maxFileSizeMb: 50,
+          conflictStrategy: 'safe_auto_copy',
+          ignorePatterns: ['.trash/**', '.git/**'],
+        },
+        fs,
+        store,
+        http,
+        keyring,
+      });
+      return { fs, engine };
+    };
+
+    const win = makeDev('dev-win', 'PC-Windows', keyringWin);
+    const android = makeDev('dev-android', 'Celular-Android', keyringAndroid);
+
+    // 1. Windows cria pasta vazia "teste" -> Android recebe a pasta vazia!
+    await win.fs.createFolder('teste');
+    await win.engine.enqueueLocalFolderCreate('teste');
+    await win.engine.syncNow();
+
+    await android.engine.syncNow();
+    expect(await android.fs.listFolders()).toContain('teste');
+
+    // 2. Android cria pasta vazia "Ideias" -> Windows recebe!
+    await android.fs.createFolder('Ideias');
+    await android.engine.enqueueLocalFolderCreate('Ideias');
+    await android.engine.syncNow();
+
+    await win.engine.syncNow();
+    expect(await win.fs.listFolders()).toContain('Ideias');
+
+    // 3. Windows renomeia pasta vazia "Ideias" -> "Ideias-2026" -> Android acompanha!
+    await win.fs.renameFolder('Ideias', 'Ideias-2026');
+    await win.engine.enqueueLocalFolderRename('Ideias', 'Ideias-2026');
+    await win.engine.syncNow();
+
+    await android.engine.syncNow();
+    expect(await android.fs.listFolders()).not.toContain('Ideias');
+    expect(await android.fs.listFolders()).toContain('Ideias-2026');
+
+    // 4. Windows cria subpasta + nota dentro de "teste/sub/nota.md", sincroniza, e depois apaga tudo
+    await win.fs.createFolder('teste/sub');
+    await win.fs.writeBinary('teste/sub/nota.md', utf8ToBytes('conteudo'));
+    await win.engine.reconcileLocalVault();
+    await win.engine.syncNow();
+
+    await android.engine.syncNow();
+    expect(await android.fs.exists('teste/sub/nota.md')).toBe(true);
+    expect(await android.fs.listFolders()).toContain('teste/sub');
+
+    // Apaga pasta pai, subpasta e nota no Windows (em ordem arbitrária: pasta pai antes dos filhos!)
+    await win.fs.deleteFile('teste/sub/nota.md');
+    await win.fs.deleteFolderIfEmpty('teste/sub');
+    await win.fs.deleteFolderIfEmpty('teste');
+    await win.engine.enqueueLocalFolderDelete('teste');
+    await win.engine.enqueueLocalFolderDelete('teste/sub');
+    await win.engine.enqueueLocalDelete('teste/sub/nota.md');
+    await win.engine.syncNow();
+
+    // Android deve apagar a nota E remover completamente teste/sub e teste (sem sobrar pasta vazia!)
+    await android.engine.syncNow();
+    expect(await android.fs.exists('teste/sub/nota.md')).toBe(false);
+    expect(await android.fs.listFolders()).not.toContain('teste/sub');
+    expect(await android.fs.listFolders()).not.toContain('teste');
+
+    // 5. Proteção: se Android tiver arquivo local não-sincronizado dentro de "Ideias-2026",
+    // apagar "Ideias-2026" no Windows NÃO apaga o arquivo local do Android!
+    await android.fs.writeBinary('Ideias-2026/rascunho-local.md', utf8ToBytes('importante'));
+    await win.fs.deleteFolderIfEmpty('Ideias-2026');
+    await win.engine.enqueueLocalFolderDelete('Ideias-2026');
+    await win.engine.syncNow();
+
+    await android.engine.syncNow();
+    expect(await android.fs.exists('Ideias-2026/rascunho-local.md')).toBe(true);
+    expect(await android.fs.listFolders()).toContain('Ideias-2026');
   });
 });

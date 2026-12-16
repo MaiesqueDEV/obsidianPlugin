@@ -1,4 +1,4 @@
-import { Notice, Platform as ObsidianPlatform, Plugin, TFile } from 'obsidian';
+import { Notice, Platform as ObsidianPlatform, Plugin, TFile, TFolder } from 'obsidian';
 import type { VaultKeyring } from '@vaultbridge/crypto';
 import type { Platform } from '@vaultbridge/shared';
 import type { SyncStatusIndicator } from '@vaultbridge/sync-protocol';
@@ -150,8 +150,12 @@ export default class VaultBridgePlugin extends Plugin {
 
     this.registerEvent(
       this.app.vault.on('create', (file) => {
-        if (!(file instanceof TFile) || !this.syncEngine) return;
-        void this.syncEngine.enqueueLocalUpsert(file.path).then(scheduleAutoSync);
+        if (!this.syncEngine) return;
+        if (file instanceof TFile) {
+          void this.syncEngine.enqueueLocalUpsert(file.path).then(scheduleAutoSync);
+        } else if (file instanceof TFolder && file.path && file.path !== '/') {
+          void this.syncEngine.enqueueLocalFolderCreate(file.path).then(scheduleAutoSync);
+        }
       }),
     );
 
@@ -164,15 +168,23 @@ export default class VaultBridgePlugin extends Plugin {
 
     this.registerEvent(
       this.app.vault.on('delete', (file) => {
-        if (!(file instanceof TFile) || !this.syncEngine) return;
-        void this.syncEngine.enqueueLocalDelete(file.path).then(scheduleAutoSync);
+        if (!this.syncEngine) return;
+        if (file instanceof TFile) {
+          void this.syncEngine.enqueueLocalDelete(file.path).then(scheduleAutoSync);
+        } else if (file instanceof TFolder && file.path && file.path !== '/') {
+          void this.syncEngine.enqueueLocalFolderDelete(file.path).then(scheduleAutoSync);
+        }
       }),
     );
 
     this.registerEvent(
       this.app.vault.on('rename', (file, oldPath) => {
-        if (!(file instanceof TFile) || !this.syncEngine) return;
-        void this.syncEngine.enqueueLocalRename(oldPath, file.path).then(scheduleAutoSync);
+        if (!this.syncEngine) return;
+        if (file instanceof TFile) {
+          void this.syncEngine.enqueueLocalRename(oldPath, file.path).then(scheduleAutoSync);
+        } else if (file instanceof TFolder && file.path && file.path !== '/') {
+          void this.syncEngine.enqueueLocalFolderRename(oldPath, file.path).then(scheduleAutoSync);
+        }
       }),
     );
   }

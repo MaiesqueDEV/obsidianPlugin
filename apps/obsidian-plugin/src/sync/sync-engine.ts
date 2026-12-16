@@ -319,30 +319,180 @@ export class SyncEngine {
   }
 
   /**
-   * Varredura de reconciliação completa comparando arquivos no disco com o `sync_state` local.
+   * Enfileira criação de pasta (incluindo pastas vazias).
+   */
+  async enqueueLocalFolderCreate(rawPath: string): Promise<void> {
+    if (this.echoSuppression.isSuppressed(rawPath)) return;
+    if (shouldIgnoreVaultPath(rawPath, this.deps.config.ignorePatterns, this.deps.config.configSync)) return;
+
+    const validation = normalizeAndValidateVaultPath(rawPath);
+    if (!validation.valid || !validation.normalized) return;
+    const normalizedPath = validation.normalized;
+    if (this.echoSuppression.isSuppressed(normalizedPath)) return;
+
+    const existingEntry = await this.findEntryByPath(normalizedPath);
+    if (existingEntry && existingEntry.entryType === 'folder') {
+      return;
+    }
+
+    const fileId = existingEntry?.fileId ?? generateUuid();
+    const expectedBaseRevision = existingEntry?.baseRevision ?? 0;
+
+    const op: PendingSyncOperation = {
+      id: fileId,
+      idempotencyKey: generateUuid(),
+      fileId,
+      type: 'upsert',
+      path: normalizedPath,
+      entryType: 'folder',
+      expectedBaseRevision,
+      createdAtMs: Date.now(),
+      attempts: 0,
+    };
+
+    await this.deps.store.set('op_queue', fileId, op);
+    await this.refreshCounters();
+    this.emitMetrics();
+  }
+
+  /**
+   * Enfileira exclusão de pasta (tombstone de pasta).
+   */
+  async enqueueLocalFolderDelete(rawPath: string): Promise<void> {
+    if (this.echoSuppression.isSuppressed(rawPath)) return;
+    if (shouldIgnoreVaultPath(rawPath, this.deps.config.ignorePatterns, this.deps.config.configSync)) return;
+
+    const validation = normalizeAndValidateVaultPath(rawPath);
+    if (!validation.valid || !validation.normalized) return;
+    const normalizedPath = validation.normalized;
+    if (this.echoSuppression.isSuppressed(normalizedPath)) return;
+
+    const allEntries = await this.loadAllSyncEntries();
+    const existingEntry = allEntries.find(
+      (e) => !e.isDeleted && e.entryType === 'folder' && e.path === normalizedPath,
+    );
+
+    if (!existingEntry) {
+      const ops = await this.getPendingOps();
+      for (const op of ops) {
+        if (op.entryType === 'folder' && op.path === normalizedPath) {
+          await this.deps.store.delete('op_queue', op.fileId);
+        }
+      }
+      await this.refreshCounters();
+      this.emitMetrics();
+      return;
+    }
+
+    const op: PendingSyncOperation = {
+      id: existingEntry.fileId,
+      idempotencyKey: generateUuid(),
+      fileId: existingEntry.fileId,
+      type: 'delete',
+      path: normalizedPath,
+      entryType: 'folder',
+      expectedBaseRevision: existingEntry.baseRevision,
+      createdAtMs: Date.now(),
+      attempts: 0,
+    };
+
+    await this.deps.store.set('op_queue', existingEntry.fileId, op);
+    await this.refreshCounters();
+    this.emitMetrics();
+  }
+
+  /**
+   * Enfileira renomeação de pasta preservando seu `fileId`.
+   */
+  async enqueueLocalFolderRename(oldRawPath: string, newRawPath: string): Promise<void> {
+    if (this.echoSuppression.isSuppressed(newRawPath)) return;
+    if (shouldIgnoreVaultPath(newRawPath, this.deps.config.ignorePatterns, this.deps.config.configSync)) {
+      await this.enqueueLocalFolderDelete(oldRawPath);
+      return;
+    }
+
+    const oldVal = normalizeAndValidateVaultPath(oldRawPath);
+    const newVal = normalizeAndValidateVaultPath(newRawPath);
+    if (!newVal.valid || !newVal.normalized) return;
+
+    const allEntries = await this.loadAllSyncEntries();
+    const existingEntry =
+      oldVal.valid && oldVal.normalized
+        ? allEntries.find(
+            (e) => !e.isDeleted && e.entryType === 'folder' && e.path === oldVal.normalized,
+          )
+        : undefined;
+
+    if (!existingEntry) {
+      await this.enqueueLocalFolderCreate(newVal.normalized);
+      return;
+    }
+
+    const op: PendingSyncOperation = {
+      id: existingEntry.fileId,
+      idempotencyKey: generateUuid(),
+      fileId: existingEntry.fileId,
+      type: 'rename',
+      path: newVal.normalized,
+      previousPath: existingEntry.path,
+      entryType: 'folder',
+      expectedBaseRevision: existingEntry.baseRevision,
+      createdAtMs: Date.now(),
+      attempts: 0,
+    };
+
+    await this.deps.store.set('op_queue', existingEntry.fileId, op);
+    await this.refreshCounters();
+    this.emitMetrics();
+  }
+
+  /**
+   * Varredura de reconciliação completa comparando arquivos e pastas no disco com o `sync_state` local.
    * Detecta modificações feitas offline ou não capturadas pelos eventos do Obsidian.
    */
   async reconcileLocalVault(): Promise<{ queued: number }> {
-    const diskFiles = await this.deps.fs.listFiles();
+    const [diskFiles, diskFolders] = await Promise.all([
+      this.deps.fs.listFiles(),
+      this.deps.fs.listFolders(),
+    ]);
     const stateEntries = await this.loadAllSyncEntries();
-    const stateByPath = new Map<string, ExtendedLocalSyncEntry>();
+    const fileStateByPath = new Map<string, ExtendedLocalSyncEntry>();
+    const folderStateByPath = new Map<string, ExtendedLocalSyncEntry>();
     for (const entry of stateEntries) {
       if (!entry.isDeleted) {
-        stateByPath.set(entry.path, entry);
+        if (entry.entryType === 'folder') {
+          folderStateByPath.set(entry.path, entry);
+        } else {
+          fileStateByPath.set(entry.path, entry);
+        }
       }
     }
 
-    const seenPaths = new Set<string>();
+    const seenFilePaths = new Set<string>();
+    const seenFolderPaths = new Set<string>();
     let queued = 0;
+
+    for (const folderPath of diskFolders) {
+      if (shouldIgnoreVaultPath(folderPath, this.deps.config.ignorePatterns, this.deps.config.configSync)) continue;
+      const val = normalizeAndValidateVaultPath(folderPath);
+      if (!val.valid || !val.normalized) continue;
+      const path = val.normalized;
+      seenFolderPaths.add(path);
+
+      if (!folderStateByPath.has(path)) {
+        await this.enqueueLocalFolderCreate(path);
+        queued++;
+      }
+    }
 
     for (const file of diskFiles) {
       if (shouldIgnoreVaultPath(file.path, this.deps.config.ignorePatterns, this.deps.config.configSync)) continue;
       const val = normalizeAndValidateVaultPath(file.path);
       if (!val.valid || !val.normalized) continue;
       const path = val.normalized;
-      seenPaths.add(path);
+      seenFilePaths.add(path);
 
-      const tracked = stateByPath.get(path);
+      const tracked = fileStateByPath.get(path);
       if (!tracked) {
         await this.enqueueLocalUpsert(path);
         queued++;
@@ -364,9 +514,16 @@ export class SyncEngine {
       }
     }
 
-    for (const [trackedPath] of stateByPath.entries()) {
-      if (!seenPaths.has(trackedPath)) {
+    for (const [trackedPath] of fileStateByPath.entries()) {
+      if (!seenFilePaths.has(trackedPath)) {
         await this.enqueueLocalDelete(trackedPath);
+        queued++;
+      }
+    }
+
+    for (const [trackedFolder] of folderStateByPath.entries()) {
+      if (!seenFolderPaths.has(trackedFolder)) {
+        await this.enqueueLocalFolderDelete(trackedFolder);
         queued++;
       }
     }
@@ -375,11 +532,28 @@ export class SyncEngine {
   }
 
   /**
-   * Calcula o plano de Sincronização Inicial comparando arquivos locais e manifesto remoto.
+   * Calcula o plano de Sincronização Inicial comparando arquivos e pastas locais com o manifesto remoto.
    */
   async computeInitialSyncPlan(): Promise<{ plan: InitialSyncPlan; latestSeq: number }> {
-    const diskFiles = await this.deps.fs.listFiles();
+    const [diskFiles, diskFolders] = await Promise.all([
+      this.deps.fs.listFiles(),
+      this.deps.fs.listFolders(),
+    ]);
     const localSnapshots: LocalFileSnapshot[] = [];
+
+    for (const folderPath of diskFolders) {
+      if (shouldIgnoreVaultPath(folderPath, this.deps.config.ignorePatterns, this.deps.config.configSync)) continue;
+      const val = normalizeAndValidateVaultPath(folderPath);
+      if (!val.valid || !val.normalized) continue;
+      localSnapshots.push({
+        path: val.normalized,
+        entryType: 'folder',
+        plaintextHash: '',
+        size: 0,
+        mtimeMs: 0,
+        ctimeMs: 0,
+      });
+    }
 
     for (const file of diskFiles) {
       if (shouldIgnoreVaultPath(file.path, this.deps.config.ignorePatterns, this.deps.config.configSync)) continue;
@@ -455,9 +629,26 @@ export class SyncEngine {
         });
       }
 
-      // 2. Somente remotos: baixa e grava localmente
+      // 2. Somente remotos: baixa arquivos e cria pastas vazias localmente
       for (const remote of plan.onlyRemote) {
-        await this.downloadAndWriteRemoteFile(remote.remote, remote.metadata);
+        if (remote.remote.entryType === 'folder') {
+          this.echoSuppression.suppress(remote.metadata.path);
+          await this.deps.fs.createFolder(remote.metadata.path);
+          await this.saveEntry({
+            fileId: remote.remote.fileId,
+            path: remote.metadata.path,
+            entryType: 'folder',
+            baseRevision: remote.remote.revision,
+            baseSeq: remote.remote.seq,
+            basePlaintextHash: '',
+            baseMtimeMs: 0,
+            baseSize: 0,
+            isDeleted: false,
+            baseChunks: [],
+          });
+        } else {
+          await this.downloadAndWriteRemoteFile(remote.remote, remote.metadata);
+        }
       }
 
       // 3. Divergentes: nunca sobrescreve silenciosamente
@@ -493,7 +684,11 @@ export class SyncEngine {
 
       // 4. Somente locais: enfileira para upload
       for (const local of plan.onlyLocal) {
-        await this.enqueueLocalUpsert(local.path);
+        if (local.entryType === 'folder') {
+          await this.enqueueLocalFolderCreate(local.path);
+        } else {
+          await this.enqueueLocalUpsert(local.path);
+        }
       }
 
       await this.setCursorSeq(latestSeq);
@@ -648,10 +843,23 @@ export class SyncEngine {
         `/api/v1/vaults/${this.deps.config.vaultId}/changes?sinceSeq=${sinceSeq}&limit=200`,
       );
 
+      const pendingFolderRemovals = new Set<string>();
       for (const remote of page.changes) {
-        await this.applySingleRemoteChange(remote);
+        await this.applySingleRemoteChange(remote, pendingFolderRemovals);
         sinceSeq = Math.max(sinceSeq, remote.seq);
         applied++;
+      }
+
+      // Remove pastas marcadas como excluídas da mais profunda para a mais rasa
+      // (garante limpeza completa após exclusão dos arquivos internos, sem apagar nada não-sincronizado)
+      if (pendingFolderRemovals.size > 0) {
+        const sortedFolders = Array.from(pendingFolderRemovals).sort(
+          (a, b) => b.split('/').length - a.split('/').length,
+        );
+        for (const folderPath of sortedFolders) {
+          this.echoSuppression.suppress(folderPath);
+          await this.deps.fs.deleteFolderIfEmpty(folderPath);
+        }
       }
 
       if (!page.hasMore) {
@@ -664,7 +872,10 @@ export class SyncEngine {
     return applied;
   }
 
-  private async applySingleRemoteChange(remote: RemoteEncryptedChange): Promise<void> {
+  private async applySingleRemoteChange(
+    remote: RemoteEncryptedChange,
+    pendingFolderRemovals?: Set<string>,
+  ): Promise<void> {
     const existing = await this.findEntryByFileId(remote.fileId);
 
     // Já aplicamos esta revisão ou uma mais nova
@@ -682,6 +893,63 @@ export class SyncEngine {
     ) {
       return;
     }
+
+    // Tratamento dedicado para pastas (`entryType === 'folder'`)
+    if (remote.entryType === 'folder' || metadata.entryType === 'folder') {
+      const candidatePath = existing?.path ?? metadata.path;
+
+      if (remote.isDeleted) {
+        this.echoSuppression.suppress(candidatePath);
+        const removedNow = await this.deps.fs.deleteFolderIfEmpty(candidatePath);
+        if (!removedNow && pendingFolderRemovals) {
+          pendingFolderRemovals.add(candidatePath);
+        }
+        await this.deps.store.delete('op_queue', remote.fileId);
+        await this.saveEntry({
+          fileId: remote.fileId,
+          path: metadata.path,
+          entryType: 'folder',
+          baseRevision: remote.revision,
+          baseSeq: remote.seq,
+          basePlaintextHash: '',
+          baseMtimeMs: 0,
+          baseSize: 0,
+          isDeleted: true,
+          baseChunks: [],
+        });
+        return;
+      }
+
+      if (
+        existing &&
+        !existing.isDeleted &&
+        existing.path !== metadata.path &&
+        (await this.deps.fs.exists(existing.path))
+      ) {
+        this.echoSuppression.suppress(existing.path);
+        this.echoSuppression.suppress(metadata.path);
+        await this.deps.fs.renameFolder(existing.path, metadata.path);
+      } else {
+        this.echoSuppression.suppress(metadata.path);
+        await this.deps.fs.createFolder(metadata.path);
+      }
+
+      await this.deps.store.delete('op_queue', remote.fileId);
+      await this.saveEntry({
+        fileId: remote.fileId,
+        path: metadata.path,
+        entryType: 'folder',
+        baseRevision: remote.revision,
+        baseSeq: remote.seq,
+        basePlaintextHash: '',
+        baseMtimeMs: 0,
+        baseSize: 0,
+        isDeleted: false,
+        baseChunks: [],
+      });
+      return;
+    }
+
     const pendingOp = await this.deps.store.get<PendingSyncOperation>('op_queue', remote.fileId);
 
     // Verifica se houve edição local efetiva no arquivo no disco
@@ -901,7 +1169,63 @@ export class SyncEngine {
 
   private async pushUpsertOrRenameOp(op: PendingSyncOperation): Promise<void> {
     if (!(await this.deps.fs.exists(op.path))) {
-      // Arquivo foi removido antes do envio
+      // Arquivo ou pasta foi removido antes do envio
+      return;
+    }
+
+    const existing = await this.findEntryByFileId(op.fileId);
+    const baseRevision = existing?.baseRevision ?? op.expectedBaseRevision;
+    const nextRevision = baseRevision + 1;
+
+    // Commit leve para pastas (sem upload de chunks binários)
+    if (op.entryType === 'folder') {
+      const metadata: PlaintextFileMetadata = {
+        path: op.path,
+        entryType: 'folder',
+        plaintextHash: '',
+        originalSize: 0,
+        mtimeMs: Date.now(),
+        ctimeMs: Date.now(),
+      };
+      const encryptedMeta = await this.deps.keyring.encryptMetadata(metadata, {
+        vaultId: this.deps.config.vaultId,
+        fileId: op.fileId,
+        revision: nextRevision,
+      });
+      const pathHmacHex = bytesToHex(await this.deps.keyring.computePathHmac(op.path));
+
+      const commitRes = await this.deps.http.requestJson<{
+        fileId: string;
+        revision: number;
+        seq: number;
+      }>('POST', `/api/v1/vaults/${this.deps.config.vaultId}/files/${op.fileId}/commit`, {
+        body: {
+          expectedBaseRevision: baseRevision,
+          idempotencyKey: op.idempotencyKey,
+          entryType: 'folder',
+          pathHmacHex,
+          encryptedMetadataBase64: serializeBytesBase64(encryptedMeta),
+        },
+      });
+
+      await this.saveEntry({
+        fileId: op.fileId,
+        path: op.path,
+        entryType: 'folder',
+        baseRevision: commitRes.revision,
+        baseSeq: commitRes.seq,
+        basePlaintextHash: '',
+        baseMtimeMs: 0,
+        baseSize: 0,
+        isDeleted: false,
+        baseChunks: [],
+      });
+
+      const currentCursor = await this.getCursorSeq();
+      if (commitRes.seq === currentCursor + 1) {
+        await this.setCursorSeq(commitRes.seq);
+      }
+      this.metrics.uploadedCount++;
       return;
     }
 
@@ -915,9 +1239,6 @@ export class SyncEngine {
 
     const st = await this.deps.fs.stat(op.path);
     const plaintextHash = await sha256Hex(bytes);
-    const existing = await this.findEntryByFileId(op.fileId);
-    const baseRevision = existing?.baseRevision ?? op.expectedBaseRevision;
-    const nextRevision = baseRevision + 1;
 
     // Se for rename sem mudança de conteúdo e já temos os chunks anteriores, reutiliza!
     const canReuseChunks =

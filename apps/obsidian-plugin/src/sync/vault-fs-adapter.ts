@@ -1,4 +1,4 @@
-import type { App } from 'obsidian';
+import { TFolder, type App } from 'obsidian';
 import { DEFAULT_CONFIG_SYNC, type ObsidianConfigSyncOptions } from '../settings/types.js';
 import { shouldIgnoreVaultPath } from './ignore-matcher.js';
 
@@ -15,12 +15,16 @@ export interface VaultFileInfo {
  */
 export interface VaultFsAdapter {
   listFiles(): Promise<VaultFileInfo[]>;
+  listFolders(): Promise<string[]>;
   exists(path: string): Promise<boolean>;
   stat(path: string): Promise<VaultFileInfo | null>;
   readBinary(path: string): Promise<Uint8Array>;
   writeBinary(path: string, data: Uint8Array): Promise<void>;
   deleteFile(path: string): Promise<void>;
   renameFile(oldPath: string, newPath: string): Promise<void>;
+  createFolder(path: string): Promise<void>;
+  deleteFolderIfEmpty(path: string): Promise<boolean>;
+  renameFolder(oldPath: string, newPath: string): Promise<void>;
 }
 
 export class ObsidianVaultFsAdapter implements VaultFsAdapter {
@@ -32,16 +36,21 @@ export class ObsidianVaultFsAdapter implements VaultFsAdapter {
     this.getConfigSync = getConfigSync ?? (() => DEFAULT_CONFIG_SYNC);
   }
 
-  private async ensureParentDir(filePath: string): Promise<void> {
-    const parts = filePath.split('/');
-    if (parts.length <= 1) return;
+  private async ensureDir(dirPath: string): Promise<void> {
+    const parts = dirPath.split('/').filter(Boolean);
     let current = '';
-    for (let i = 0; i < parts.length - 1; i++) {
-      current = current ? `${current}/${parts[i]}` : (parts[i] ?? '');
-      if (current && !(await this.app.vault.adapter.exists(current))) {
+    for (const part of parts) {
+      current = current ? `${current}/${part}` : part;
+      if (!(await this.app.vault.adapter.exists(current))) {
         await this.app.vault.adapter.mkdir(current);
       }
     }
+  }
+
+  private async ensureParentDir(filePath: string): Promise<void> {
+    const lastSlash = filePath.lastIndexOf('/');
+    if (lastSlash <= 0) return;
+    await this.ensureDir(filePath.slice(0, lastSlash));
   }
 
   private async walkObsidianDir(
@@ -95,7 +104,6 @@ export class ObsidianVaultFsAdapter implements VaultFsAdapter {
 
     if (anyConfigSync) {
       const configFiles: VaultFileInfo[] = [];
-      // Lista arquivos de nível raiz de `.obsidian/` (ex: appearance.json, hotkeys.json, community-plugins.json)
       if (await this.app.vault.adapter.exists('.obsidian')) {
         const rootListed = await this.app.vault.adapter.list('.obsidian');
         for (const f of rootListed.files) {
@@ -125,6 +133,16 @@ export class ObsidianVaultFsAdapter implements VaultFsAdapter {
     }
 
     return files;
+  }
+
+  async listFolders(): Promise<string[]> {
+    const folders: string[] = [];
+    for (const item of this.app.vault.getAllLoadedFiles()) {
+      if (item instanceof TFolder && item.path && item.path !== '/') {
+        folders.push(item.path);
+      }
+    }
+    return folders;
   }
 
   async exists(path: string): Promise<boolean> {
@@ -164,6 +182,40 @@ export class ObsidianVaultFsAdapter implements VaultFsAdapter {
     await this.ensureParentDir(newPath);
     await this.app.vault.adapter.rename(oldPath, newPath);
   }
+
+  async createFolder(path: string): Promise<void> {
+    await this.ensureDir(path);
+  }
+
+  async deleteFolderIfEmpty(path: string): Promise<boolean> {
+    if (!(await this.app.vault.adapter.exists(path))) {
+      return false;
+    }
+    const st = await this.app.vault.adapter.stat(path);
+    if (!st || st.type !== 'folder') {
+      return false;
+    }
+    const listed = await this.app.vault.adapter.list(path);
+    if (listed.files.length > 0 || listed.folders.length > 0) {
+      return false;
+    }
+    await this.app.vault.adapter.rmdir(path, false);
+    return true;
+  }
+
+  async renameFolder(oldPath: string, newPath: string): Promise<void> {
+    if (!(await this.app.vault.adapter.exists(oldPath))) {
+      await this.createFolder(newPath);
+      return;
+    }
+    if (await this.app.vault.adapter.exists(newPath)) {
+      // Destino já existe (ex: criado por arquivos): tenta remover origem se vazia
+      await this.deleteFolderIfEmpty(oldPath);
+      return;
+    }
+    await this.ensureParentDir(newPath);
+    await this.app.vault.adapter.rename(oldPath, newPath);
+  }
 }
 
 export class InMemoryVaultFsAdapter implements VaultFsAdapter {
@@ -171,6 +223,16 @@ export class InMemoryVaultFsAdapter implements VaultFsAdapter {
     string,
     { data: Uint8Array; mtimeMs: number; ctimeMs: number }
   >();
+  private readonly folders = new Set<string>();
+
+  private ensureParentFolders(targetPath: string): void {
+    const parts = targetPath.split('/').filter(Boolean);
+    let current = '';
+    for (let i = 0; i < parts.length - 1; i++) {
+      current = current ? `${current}/${parts[i]}` : (parts[i] ?? '');
+      if (current) this.folders.add(current);
+    }
+  }
 
   async listFiles(): Promise<VaultFileInfo[]> {
     return Array.from(this.files.entries()).map(([path, entry]) => ({
@@ -181,8 +243,12 @@ export class InMemoryVaultFsAdapter implements VaultFsAdapter {
     }));
   }
 
+  async listFolders(): Promise<string[]> {
+    return Array.from(this.folders).sort();
+  }
+
   async exists(path: string): Promise<boolean> {
-    return this.files.has(path);
+    return this.files.has(path) || this.folders.has(path);
   }
 
   async stat(path: string): Promise<VaultFileInfo | null> {
@@ -203,6 +269,7 @@ export class InMemoryVaultFsAdapter implements VaultFsAdapter {
   }
 
   async writeBinary(path: string, data: Uint8Array): Promise<void> {
+    this.ensureParentFolders(path);
     const now = Date.now();
     const existing = this.files.get(path);
     this.files.set(path, {
@@ -220,6 +287,58 @@ export class InMemoryVaultFsAdapter implements VaultFsAdapter {
     const entry = this.files.get(oldPath);
     if (!entry) throw new Error(`Arquivo não encontrado para renomear: ${oldPath}`);
     this.files.delete(oldPath);
+    this.ensureParentFolders(newPath);
     this.files.set(newPath, { ...entry, mtimeMs: Date.now() });
+  }
+
+  async createFolder(path: string): Promise<void> {
+    const parts = path.split('/').filter(Boolean);
+    let current = '';
+    for (const part of parts) {
+      current = current ? `${current}/${part}` : part;
+      this.folders.add(current);
+    }
+  }
+
+  async deleteFolderIfEmpty(path: string): Promise<boolean> {
+    if (!this.folders.has(path)) return false;
+    const prefix = `${path}/`;
+    for (const f of this.files.keys()) {
+      if (f.startsWith(prefix)) return false;
+    }
+    for (const d of this.folders) {
+      if (d.startsWith(prefix)) return false;
+    }
+    this.folders.delete(path);
+    return true;
+  }
+
+  async renameFolder(oldPath: string, newPath: string): Promise<void> {
+    if (!this.folders.has(oldPath)) {
+      await this.createFolder(newPath);
+      return;
+    }
+    if (this.folders.has(newPath)) {
+      await this.deleteFolderIfEmpty(oldPath);
+      return;
+    }
+
+    const oldPrefix = `${oldPath}/`;
+    this.folders.delete(oldPath);
+    await this.createFolder(newPath);
+
+    for (const d of Array.from(this.folders)) {
+      if (d.startsWith(oldPrefix)) {
+        this.folders.delete(d);
+        this.folders.add(`${newPath}/${d.slice(oldPrefix.length)}`);
+      }
+    }
+
+    for (const [f, entry] of Array.from(this.files.entries())) {
+      if (f.startsWith(oldPrefix)) {
+        this.files.delete(f);
+        this.files.set(`${newPath}/${f.slice(oldPrefix.length)}`, entry);
+      }
+    }
   }
 }

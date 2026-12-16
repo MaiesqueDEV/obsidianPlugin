@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis do projeto **VaultBridge** serão documentadas neste arquivo.
 
+## [0.2.4] - 2026-12-16
+
+### Adicionado
+- **Sincronização completa de pastas (`TFolder`):** pastas vazias criadas no PC ou celular agora sincronizam automaticamente com criptografia ponta a ponta (sem exigir arquivos dentro), renomeações de pastas são propagadas e exclusões de pastas + arquivos removem também as pastas vazias no outro dispositivo (preservando com segurança qualquer pasta que ainda contenha arquivos locais não sincronizados).
+
 ## [0.2.3] - 2026-12-16
 
 ### Adicionado
