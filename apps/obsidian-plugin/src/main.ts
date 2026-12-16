@@ -441,6 +441,13 @@ export default class VaultBridgePlugin extends Plugin {
     const t = getTranslations(this.settings.locale);
     this.statusBarEl.empty();
 
+    const lastError = this.syncEngine?.getMetrics().lastError;
+    if (lastError) {
+      this.statusBarEl.setAttribute('title', `VaultSINC: ${lastError}`);
+    } else {
+      this.statusBarEl.removeAttribute('title');
+    }
+
     const badge = this.statusBarEl.createSpan({ cls: 'vaultbridge-status-badge' });
     badge.createSpan({ cls: `vaultbridge-status-dot vaultbridge-status-dot--${status}` });
     badge.createSpan({ text: `${t.pluginName}: ${t.status[status]}` });

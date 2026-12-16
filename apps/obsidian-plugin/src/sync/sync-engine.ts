@@ -733,10 +733,14 @@ export class SyncEngine {
       this.metrics.status = this.metrics.conflictCount > 0 ? 'conflict_pending' : 'synced';
       this.emitMetrics();
     } catch (err) {
-      const isNetworkError =
-        !(err instanceof ApiClientError) || err.status === 0 || err.status >= 500;
-      this.metrics.lastError = err instanceof Error ? err.message : 'Erro de sincronização.';
-      this.metrics.status = isNetworkError ? 'offline' : 'error';
+      const msg = err instanceof Error ? err.message : 'Erro de sincronização.';
+      const looksLikeNetworkFailure =
+        (err instanceof ApiClientError && (err.status === 0 || err.status >= 502)) ||
+        /offline|network|failed to fetch|net::err|econnrefused|enotfound|etimedout/i.test(msg) ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false);
+
+      this.metrics.lastError = msg;
+      this.metrics.status = looksLikeNetworkFailure ? 'offline' : 'error';
       await this.refreshCounters();
       this.emitMetrics();
       throw err;
@@ -953,12 +957,14 @@ export class SyncEngine {
     const pendingOp = await this.deps.store.get<PendingSyncOperation>('op_queue', remote.fileId);
 
     // Verifica se houve edição local efetiva no arquivo no disco
+    // (checa `stat` primeiro para jamais chamar `readBinary` em uma pasta -> evita EISDIR!)
     let localModified = false;
     let localCurrentHash: string | null = null;
     let localBytes: Uint8Array | null = null;
     const candidatePath = existing?.path ?? metadata.path;
 
-    if (await this.deps.fs.exists(candidatePath)) {
+    const candidateStat = await this.deps.fs.stat(candidatePath);
+    if (candidateStat !== null) {
       localBytes = await this.deps.fs.readBinary(candidatePath);
       localCurrentHash = await sha256Hex(localBytes);
       if (existing) {

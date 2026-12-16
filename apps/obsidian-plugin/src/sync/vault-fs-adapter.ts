@@ -1,4 +1,4 @@
-import { TFolder, type App } from 'obsidian';
+import { TFile, TFolder, type App } from 'obsidian';
 import { DEFAULT_CONFIG_SYNC, type ObsidianConfigSyncOptions } from '../settings/types.js';
 import { shouldIgnoreVaultPath } from './ignore-matcher.js';
 
@@ -42,7 +42,13 @@ export class ObsidianVaultFsAdapter implements VaultFsAdapter {
     for (const part of parts) {
       current = current ? `${current}/${part}` : part;
       if (!(await this.app.vault.adapter.exists(current))) {
-        await this.app.vault.adapter.mkdir(current);
+        try {
+          await this.app.vault.createFolder(current);
+        } catch {
+          if (!(await this.app.vault.adapter.exists(current))) {
+            await this.app.vault.adapter.mkdir(current);
+          }
+        }
       }
     }
   }
@@ -173,6 +179,11 @@ export class ObsidianVaultFsAdapter implements VaultFsAdapter {
   }
 
   async deleteFile(path: string): Promise<void> {
+    const abstract = this.app.vault.getAbstractFileByPath(path);
+    if (abstract instanceof TFile) {
+      await this.app.vault.delete(abstract);
+      return;
+    }
     if (await this.app.vault.adapter.exists(path)) {
       await this.app.vault.adapter.remove(path);
     }
@@ -180,6 +191,11 @@ export class ObsidianVaultFsAdapter implements VaultFsAdapter {
 
   async renameFile(oldPath: string, newPath: string): Promise<void> {
     await this.ensureParentDir(newPath);
+    const abstract = this.app.vault.getAbstractFileByPath(oldPath);
+    if (abstract instanceof TFile) {
+      await this.app.vault.rename(abstract, newPath);
+      return;
+    }
     await this.app.vault.adapter.rename(oldPath, newPath);
   }
 
@@ -189,7 +205,7 @@ export class ObsidianVaultFsAdapter implements VaultFsAdapter {
 
   async deleteFolderIfEmpty(path: string): Promise<boolean> {
     if (!(await this.app.vault.adapter.exists(path))) {
-      return false;
+      return true;
     }
     const st = await this.app.vault.adapter.stat(path);
     if (!st || st.type !== 'folder') {
@@ -199,8 +215,36 @@ export class ObsidianVaultFsAdapter implements VaultFsAdapter {
     if (listed.files.length > 0 || listed.folders.length > 0) {
       return false;
     }
-    await this.app.vault.adapter.rmdir(path, false);
-    return true;
+
+    const attemptRemove = async (): Promise<void> => {
+      const abstract = this.app.vault.getAbstractFileByPath(path);
+      if (abstract instanceof TFolder) {
+        await this.app.vault.delete(abstract, false);
+        return;
+      }
+      await this.app.vault.adapter.rmdir(path, false);
+    };
+
+    try {
+      await attemptRemove();
+      return true;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      if (!(await this.app.vault.adapter.exists(path))) {
+        return true;
+      }
+      try {
+        await attemptRemove();
+        return true;
+      } catch {
+        try {
+          await this.app.vault.adapter.rmdir(path, false);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+    }
   }
 
   async renameFolder(oldPath: string, newPath: string): Promise<void> {
@@ -209,11 +253,15 @@ export class ObsidianVaultFsAdapter implements VaultFsAdapter {
       return;
     }
     if (await this.app.vault.adapter.exists(newPath)) {
-      // Destino já existe (ex: criado por arquivos): tenta remover origem se vazia
       await this.deleteFolderIfEmpty(oldPath);
       return;
     }
     await this.ensureParentDir(newPath);
+    const abstract = this.app.vault.getAbstractFileByPath(oldPath);
+    if (abstract instanceof TFolder) {
+      await this.app.vault.rename(abstract, newPath);
+      return;
+    }
     await this.app.vault.adapter.rename(oldPath, newPath);
   }
 }

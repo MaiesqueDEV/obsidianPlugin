@@ -1,7 +1,7 @@
 {
   "id": "vaultsinc",
   "name": "VaultSINC",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "minAppVersion": "1.6.0",
   "description": "Self-hosted, end-to-end encrypted bidirectional vault synchronization across desktop and mobile.",
   "author": "MaiesqueDEV",

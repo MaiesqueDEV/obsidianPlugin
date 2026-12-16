@@ -2,6 +2,13 @@
 
 Todas as mudanças notáveis do projeto **VaultBridge** serão documentadas neste arquivo.
 
+## [0.2.5] - 2026-12-16
+
+### Corrigido
+- **Exclusão remota de pastas no Windows:** `ObsidianVaultFsAdapter` agora utiliza as APIs oficiais de alto nível do Obsidian (`vault.createFolder`, `vault.delete`, `vault.rename`) com retry breve para locks momentâneos do Windows, evitando erros de filesystem que travavam o sync e deixavam a pasta no PC.
+- **Proteção contra `EISDIR`:** verificação de `stat` antes de ler conteúdo binário no `SyncEngine`, impedindo leitura acidental de diretórios.
+- **Status `Offline` vs `Erro`:** erros locais não são mais mascarados como `Offline`; o erro real é exibido no Painel Lateral e no tooltip da barra de status.
+
 ## [0.2.4] - 2026-12-16
 
 ### Adicionado
