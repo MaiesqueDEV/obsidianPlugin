@@ -23,7 +23,7 @@
     "@vaultbridge/shared": "workspace:*",
     "@vaultbridge/sync-protocol": "workspace:*",
     "drizzle-orm": "^0.45.2",
-    "fastify": "^5.3.2",
+    "fastify": "^5.12.10",
     "jose": "^6.0.10",
     "pg": "^8.15.5",
     "zod": "^4.6.6"
