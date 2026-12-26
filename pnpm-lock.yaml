@@ -266,8 +266,8 @@ importers:
   packages/crypto:
     dependencies:
       '@noble/hashes':
-        specifier: ^1.8.0
-        version: 1.8.2
+        specifier: ^2.5.1
+        version: 2.5.1
       '@vaultbridge/shared':
         specifier: workspace:*
         version: link:../shared
@@ -647,9 +647,9 @@ packages:
   '@marijn/find-cluster-break@1.0.4':
     resolution: {integrity: sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==}
 
-  '@noble/hashes@1.8.2':
-    resolution: {integrity: sha512-VikVyIydzTgljeRv24Tm3dC6OlUzV9maz6WNtXgNsXXqSWsLggZ5SiVRjnIOuPIscCxpV/8PszvRW2mpsVgKBA==}
-    engines: {node: ^14.21.3 || >=16}
+  '@noble/hashes@2.5.1':
+    resolution: {integrity: sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g==}
+    engines: {node: '>= 20.19.0'}
 
   '@node-rs/argon2-android-arm-eabi@2.2.2':
     resolution: {integrity: sha512-c11BOrPLBWNC1cDyzGB+Bil+flmxfZbB2hv8EhcobmAsFKMyqkHPNhUY4qhcjv1U+4+Vmw4G8H+l224iO2g/Dw==}
@@ -1732,7 +1732,7 @@ snapshots:
 
   '@marijn/find-cluster-break@1.0.4': {}
 
-  '@noble/hashes@1.8.2': {}
+  '@noble/hashes@2.5.1': {}
 
   '@node-rs/argon2-android-arm-eabi@2.2.2':
     optional: true
